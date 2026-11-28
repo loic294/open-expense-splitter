@@ -4,6 +4,7 @@ import { DEFAULT_THEME, type ThemePreferences } from "../../../server/src/app/ut
 import { useAppData } from "./AppDataContext";
 import { useOffline } from "../offline/context";
 import { applyTheme, THEME_CACHE_KEY, type ThemeCache } from "../utils/theme";
+import { reportError } from "../utils/analytics";
 
 interface ThemePreview {
   profile?: ThemePreferences;
@@ -30,6 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (cached?.account !== user?.sub) applyTheme(DEFAULT_THEME);
     } catch (error) {
       console.error("[theme] Invalid cached preferences", error);
+      reportError(error, { source: "theme" });
       applyTheme(DEFAULT_THEME);
     }
   }, [user?.sub]);
@@ -45,6 +47,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(cache));
     } catch (error) {
       console.error("[theme] Device preferences could not be cached", error);
+      reportError(error, { source: "storage" });
     }
   }, [bootstrapping, user?.sub, preferences, groups, groupTheme, preview]);
 

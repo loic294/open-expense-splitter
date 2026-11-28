@@ -4,6 +4,7 @@ import { readLocalData, updateLocalData, type LocalData, type Operation, type Ro
 import type { callApi } from "../api";
 import type { Group, ProfileForm, SplitData, TemporaryMemberInput } from "../types";
 import { validateThemePreferences, isThemeName } from "../../../server/src/app/utils/themes";
+import { reportError, trackMutation } from "../utils/analytics";
 
 export type Transport = (endpoint: string, options?: RequestInit) => ReturnType<typeof callApi>;
 interface MutationBody extends Partial<ProfileForm> {
@@ -217,8 +218,12 @@ export class OfflineClient {
       return operation;
     });
     if (operation) {
+      trackMutation(endpoint, method);
       this.notify(OFFLINE_CHANGED);
-      void this.sync().catch((error) => console.error("[offline] sync failed", error));
+      void this.sync().catch((error) => {
+        console.error("[offline] sync failed", error);
+        reportError(error, { source: "sync" });
+      });
       const view = localView(await readLocalData(this.account));
       if (endpoint === "/api/spendings" && method === "POST") {
         const row = view.resources[operation.resource]!;
@@ -241,6 +246,7 @@ export class OfflineClient {
       if ((await readLocalData(this.account)).queue.length) throw new Error("Resolve pending changes before changing membership or importing data.");
     }
     const result = await this.transport(endpoint, options);
+    trackMutation(endpoint, method, result);
     if (endpoint !== "/api/auth/login") await this.refresh();
     return result;
   }
@@ -277,6 +283,7 @@ export class OfflineClient {
           this.notify(OFFLINE_CHANGED);
         } catch (error) {
           console.error("[offline] replay stopped", { resource: op.resource, error });
+          reportError(error, { source: "sync", endpoint: "/api/offline/sync", method: "POST" });
           await updateLocalData(this.account, (data) => {
             data.syncError = error instanceof Error ? error.message : "Sync failed";
             const retryable = error instanceof TypeError ||

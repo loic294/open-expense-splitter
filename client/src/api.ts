@@ -2,6 +2,7 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useEffect, useState } from "react";
 import { useOffline } from "./offline/context";
 import { SyncError } from "./offline/engine";
+import { reportError } from "./utils/analytics";
 
 // API calls use explicit backend URLs when configured.
 // In production, default to same-origin so Cloudflare Pages Functions can proxy /api/*.
@@ -64,10 +65,17 @@ export async function callApi(
     body: typeof fetchOptions.body === "string" ? fetchOptions.body : undefined,
   });
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...fetchOptions,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, {
+      ...fetchOptions,
+      headers,
+    });
+  } catch (error) {
+    console.error("[api] Network request failed", { requestId, method, endpoint, error });
+    reportError(error, { source: "api", endpoint, method, requestId });
+    throw error;
+  }
 
   if (!response.ok) {
     const error = (await response
@@ -81,7 +89,9 @@ export async function callApi(
       responseRequestId: response.headers.get("X-Request-ID"),
       error,
     });
-    throw new ApiRequestError(error.error || "API error", response.status, error.current);
+    const failure = new ApiRequestError(error.error || "API error", response.status, error.current);
+    reportError(failure, { source: "api", endpoint, method, status: response.status, requestId });
+    throw failure;
   }
 
   console.debug("[api] response ok", {
@@ -91,7 +101,13 @@ export async function callApi(
     status: response.status,
     responseRequestId: response.headers.get("X-Request-ID"),
   });
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    console.error("[api] Invalid response", { requestId, method, endpoint, error });
+    reportError(error, { source: "api", endpoint, method, status: response.status, requestId });
+    throw error;
+  }
 }
 
 export function useApiCall() {

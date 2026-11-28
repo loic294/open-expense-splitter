@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 declare global {
@@ -7,19 +7,7 @@ declare global {
   }
 }
 
-test("installed app renders and persists edits after a real offline reload", async ({ page, context }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => {
-    errors.push(error.message);
-    console.error("Browser error:", error.message);
-  });
-  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase())).toBe("#ffc700");
-  await page.emulateMedia({ colorScheme: "dark" });
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase())).toBe("#ffc700");
-  await page.emulateMedia({ colorScheme: "light" });
+async function seedOfflineAccount(page: Page) {
   await page.evaluate(async () => {
     localStorage.setItem("expense-splitter:offline-session", JSON.stringify({ sub: "pwa-test", name: "Test user" }));
     const profile = { id: "user_pwa-test", name: "Test user", email: "test@example.test", picture: "" };
@@ -52,6 +40,22 @@ test("installed app renders and persists edits after a real offline reload", asy
     });
     db.close();
   });
+}
+
+test("installed app renders and persists edits after a real offline reload", async ({ page, context }, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+    console.error("Browser error:", error.message);
+  });
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase())).toBe("#ffc700");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase())).toBe("#ffc700");
+  await page.emulateMedia({ colorScheme: "light" });
+  await seedOfflineAccount(page);
   // Enter the remembered-account UI while the browser can still download its app files.
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
   await page.reload();
@@ -176,4 +180,108 @@ test("Umami hooks remove private route data and honor browser privacy signals", 
     return window.expenseSplitterBeforeSend("event", { url: "/profile" });
   });
   expect(disabled).toBe(false);
+});
+
+test("the real Umami tracker receives SPA actions and errors without private data, and the logo works in dark mode", async ({ page }, testInfo) => {
+  const sent: { type: string; payload: Record<string, unknown> }[] = [];
+  await page.route("https://analytics.loicbellemarealford.ca/api/send", async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { cache: "test-cache" } });
+  });
+  await page.route("https://open-expense-splitter.loicba.me/**", async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:4173${url.pathname}${url.search}` }) });
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("https://open-expense-splitter.loicba.me/privacy");
+  const pageviews = (path: string) => sent.filter((item) => item.type === "event" && !item.payload.name && item.payload.url === path);
+  await expect.poll(() => pageviews("/privacy").length).toBe(1);
+  await seedOfflineAccount(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("https://open-expense-splitter.loicba.me/groups/trip");
+  await expect(page.getByRole("heading", { name: "T Offline trip" })).toBeAttached();
+  await expect.poll(() => pageviews("/groups/:id").length).toBe(1);
+  const logo = page.getByRole("img", { name: "Open Expense Splitter logo", exact: true });
+  await expect(logo).toBeVisible();
+  const pixels = await logo.evaluate(async (element) => {
+    if (!(element instanceof HTMLImageElement)) throw new Error("Expected logo image");
+    await element.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#141414";
+    context.fillRect(0, 0, 128, 128);
+    context.drawImage(element, 0, 0, 128, 128);
+    return {
+      background: [...context.getImageData(64, 8, 1, 1).data],
+      corner: [...context.getImageData(0, 0, 1, 1).data],
+    };
+  });
+  expect(pixels.background).toEqual([255, 255, 255, 255]);
+  expect(pixels.corner).toEqual([20, 20, 20, 255]);
+  await page.screenshot({ path: testInfo.outputPath("dark-logo.png"), fullPage: true, animations: "disabled" });
+  const actionCount = (name: string) => sent.filter((item) => item.type === "event" && item.payload.name === name).length;
+  if (page.viewportSize()!.width < 768) await page.getByRole("button", { name: "Open main menu" }).click();
+  await page.getByRole("button", { name: "New expense", exact: true }).click();
+  await expect.poll(() => actionCount("expense_created")).toBe(1);
+  const amount = page.getByRole("spinbutton", { name: "Amount", exact: true }).filter({ visible: true }).first();
+  await amount.fill("42");
+  await amount.blur();
+  await expect.poll(() => actionCount("expense_updated")).toBe(1);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "Private.csv", mimeType: "text/csv", buffer: Buffer.from("name,amount\nPrivate expense,42"),
+  });
+  await expect.poll(() => actionCount("import_started")).toBe(1);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByLabel("User profile menu for Test user", { exact: true }).click();
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL("https://open-expense-splitter.loicba.me/profile");
+  await expect.poll(() => pageviews("/profile").length).toBe(1);
+  await page.goBack();
+  await expect.poll(() => pageviews("/groups/:id").length).toBe(2);
+  expect(pageviews("/groups/:id")[1].payload.referrer).toBe("/profile");
+  await page.evaluate(() => {
+    setTimeout(() => { throw new TypeError("Private expense for private@example.test"); }, 0);
+    void Promise.reject(new RangeError("Private rejected expense"));
+  });
+  await expect.poll(() => sent.filter((item) => item.type === "error").length).toBe(2);
+  const types = sent.filter((item) => item.type === "error").map((item) => item.payload.name);
+  expect(types.sort()).toEqual(["RangeError", "TypeError"]);
+  expect(sent.filter((item) => item.type === "error").every((item) => item.payload.url === "/groups/:id")).toBe(true);
+  expect(JSON.stringify(sent)).not.toMatch(/Private|private|trip|pwa-test|test@example|"amount"|"rows"|"email"|"token"/);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("expense-splitter-offline", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("accounts", "readwrite");
+      const store = tx.objectStore("accounts");
+      const request = store.get("|pwa-test");
+      request.onsuccess = () => {
+        const data = request.result;
+        data.snapshot.cache["/api/me"].name = { invalid: "Private profile" };
+        store.put(data, "|pwa-test");
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    window.dispatchEvent(new Event("expense-splitter:offline-refreshed"));
+  });
+  await expect(page.getByRole("heading", { name: "The app could not load" })).toBeVisible();
+  await expect.poll(() => sent.some((item) => item.type === "error" &&
+    (item.payload.tags as Record<string, unknown>).source === "render")).toBe(true);
+  expect(JSON.stringify(sent)).not.toContain("Private profile");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "globalPrivacyControl", { value: true, configurable: true });
+  });
+  const previous = sent.length;
+  await page.evaluate(() => {
+    void window.umami?.track("expense_created", { count: 1 });
+    void window.umami?.captureException(new Error("Should not be sent"), { tags: { source: "api" } });
+  });
+  await page.waitForTimeout(200);
+  expect(sent.length).toBe(previous);
 });

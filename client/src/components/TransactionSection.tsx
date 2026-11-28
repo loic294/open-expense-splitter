@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApiCall } from "../api";
+import { reportError, trackEvent } from "../utils/analytics";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
 import MobileTransactionCard from "./MobileTransactionCard";
 import { parseTags, serializeTags } from "../utils/tags";
@@ -1479,11 +1480,13 @@ export default function TransactionSection({
       const parsed = parseCsvContent(content);
 
       if (parsed.headers.length === 0 || parsed.rows.length === 0) {
+        trackEvent("import_failed");
         setImportError("CSV is empty or has an invalid format.");
         return;
       }
 
       const mapping = autoMatchMapping(parsed.headers, savedImportMapping);
+      trackEvent("import_started", parsed.rows.length);
       setImportState({
         fileName: file.name,
         parsed,
@@ -1492,6 +1495,8 @@ export default function TransactionSection({
       setImportError(null);
     } catch (error) {
       console.error("[transactions] csv parse failed", error);
+      trackEvent("import_failed");
+      reportError(error, { source: "csv" });
       setImportError("Failed to parse the CSV file.");
     }
   };
@@ -1550,11 +1555,13 @@ export default function TransactionSection({
     }
 
     if (!importState.mapping.amount) {
+      trackEvent("import_failed");
       setImportError("The Amount field must be mapped before import.");
       return;
     }
 
     if (sanitizedRows.length === 0) {
+      trackEvent("import_failed");
       setImportError("No valid rows were found after sanitization.");
       return;
     }
@@ -1609,6 +1616,7 @@ export default function TransactionSection({
       setPaidByIdMapping({});
     } catch (error) {
       console.error("[transactions] csv import failed", error);
+      trackEvent("import_failed");
       setImportError(
         error instanceof Error ? error.message : "Failed to import CSV.",
       );

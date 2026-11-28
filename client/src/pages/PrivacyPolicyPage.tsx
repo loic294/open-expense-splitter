@@ -178,6 +178,8 @@ export default function PrivacyPolicyPage() {
                   We use self-hosted Umami analytics at
                   analytics.loicbellemarealford.ca to understand aggregate usage.
                   Umami's tracker does not use cookies. We collect pageviews,
+                  including navigation within the app, anonymous action events
+                  (such as creating, updating, deleting, or importing expenses),
                   referrer sites, browser, operating system, device/screen and
                   language information, and approximate location derived from
                   the network request. IP addresses are processed to derive
@@ -189,7 +191,15 @@ export default function PrivacyPolicyPage() {
                   fragments, replace group IDs and invitation tokens with
                   generic route labels, and use a fixed page title. We do not
                   send account identifiers, emails, expense details, custom theme
-                  CSS, click events, session recordings, or application errors.
+                  CSS, CSV contents or filenames, or session recordings.
+                  Action events contain fixed event names and aggregate counts,
+                  not transaction amounts, categories, tags, or member details.
+                  We also report uncaught errors and selected handled failures
+                  to diagnose problems: error type, generic failure category,
+                  sanitized app-code stack locations, API route templates and
+                  HTTP status, build version, and per-request diagnostic IDs.
+                  Raw error messages, request/response bodies, console logs,
+                  and local variables are not sent to analytics.
                   Tracking is disabled when your browser exposes Do Not Track
                   or Global Privacy Control. You may also block the analytics
                   domain using browser privacy tools. Requests to hosting and

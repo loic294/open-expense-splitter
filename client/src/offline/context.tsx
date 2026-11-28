@@ -5,6 +5,7 @@ import { OfflineClient, OFFLINE_CHANGED } from "./engine";
 import { readLocalData, type LocalData } from "./store";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { clearThemeCache } from "../utils/theme";
+import { reportError } from "../utils/analytics";
 
 const SESSION_KEY = "expense-splitter:offline-session";
 export interface InstallEvent extends Event {
@@ -36,6 +37,7 @@ function savedUser(): User | undefined {
     return JSON.parse(raw);
   } catch (error) {
     console.error("[offline] Invalid saved session", error);
+    reportError(error, { source: "storage" });
     return undefined;
   }
 }
@@ -54,6 +56,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   } = useRegisterSW({
     onRegisterError: (error) => {
       console.error("[pwa] Service worker registration failed", error);
+      reportError(error, { source: "pwa" });
       setError("Offline app files could not be installed. Reload online to retry.");
     },
   });
@@ -66,6 +69,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       await auth.getAccessTokenSilently();
     } catch (error) {
       console.error("[auth] Session renewal failed", error);
+      reportError(error, { source: "auth" });
       if (error && typeof error === "object" && "error" in error &&
         ["login_required", "consent_required", "missing_refresh_token"].includes(String(error.error))) {
         throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
@@ -88,6 +92,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       setRemembered(session);
     } catch (error) {
       console.error("[offline] Session persistence failed", error);
+      reportError(error, { source: "storage" });
       setError("Offline sign-in could not be saved on this device.");
     }
   }, [auth.isAuthenticated, auth.user?.sub, auth.user?.name, auth.user?.email, auth.user?.picture]);
@@ -126,6 +131,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setData(next);
       } catch (error) {
         console.error("[offline] Local data unavailable", error);
+        reportError(error, { source: "storage" });
         if (!cancelled) setError(error instanceof Error ? error.message : "Local storage unavailable");
       }
     };
@@ -143,6 +149,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     if (!client || !online || !auth.isAuthenticated) return;
     const sync = () => client.sync().catch((error) => {
       console.error("[offline] Background sync failed", error);
+      reportError(error, { source: "sync" });
       setError(error instanceof Error ? error.message : "Sync failed");
     });
     void sync();
@@ -169,6 +176,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         return result;
       } catch (error) {
         console.error("[offline] Initialization failed", error);
+        reportError(error, { source: "auth", endpoint });
         setError(error instanceof Error ? error.message : "Unable to connect. Local changes are still saved.");
         if ((error instanceof TypeError || error instanceof ApiRequestError) &&
           (await readLocalData(client.account)).snapshot.resources.profile) {
@@ -181,6 +189,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       return await (client ? client.request(endpoint, options) : transport(endpoint, options));
     } catch (error) {
       console.error("[offline] Request failed", { endpoint, error });
+      reportError(error, { source: "api", endpoint, method: options.method || "GET" });
       setError(error instanceof Error ? error.message : "Request failed");
       throw error;
     }

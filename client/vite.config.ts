@@ -9,12 +9,16 @@ export default defineConfig({
   plugins: [
     {
       name: "pre-render-preferences",
-      async transformIndexHtml() {
+      async transformIndexHtml(html) {
         const result = await build({
           entryPoints: [fileURLToPath(new URL("./src/bootstrap.ts", import.meta.url))],
           bundle: true, write: false, format: "iife", minify: true, target: "es2020",
         });
-        return [{ tag: "script", children: result.outputFiles[0].text, injectTo: "head-prepend" }];
+        const release = /^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA || "") ? process.env.GITHUB_SHA : "unversioned";
+        return {
+          html: html.replace('data-release="unversioned"', `data-release="${release}"`),
+          tags: [{ tag: "script", children: result.outputFiles[0].text, injectTo: "head-prepend" }],
+        };
       },
     },
     react(),

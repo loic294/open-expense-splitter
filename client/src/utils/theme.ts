@@ -1,4 +1,5 @@
 import { DEFAULT_THEME, isThemeName, parseCustomTheme, type ThemePreferences } from "../../../server/src/app/utils/themes";
+import { reportError } from "./analytics";
 
 export const THEME_CACHE_KEY = "expense-splitter:theme";
 export interface ThemeCache {
@@ -35,6 +36,7 @@ export function restoreTheme() {
     applyTheme({ ...DEFAULT_THEME, ...cache.profile }, groupId && cache.groups[groupId]);
   } catch (error) {
     console.error("[theme] Could not restore saved theme", error);
+    reportError(error, { source: "theme" });
     document.documentElement.removeAttribute("data-theme");
     document.getElementById("custom-theme")?.remove();
   }
