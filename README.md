@@ -10,7 +10,8 @@ A full-stack application for tracking and splitting spending across groups. Buil
 - 💾 **Persistent Data** - SQLite database with automatic persistence
 - 📊 **Spending Tracking** - Track individual and batch spending
 - 🔒 **Data Privacy** - Users can only view their own data
-- 📱 **Responsive UI** - Modern React interface with daisyUI components
+- 📱 **Responsive UI** - Hamburger navigation and editable expense cards on mobile; tables on desktop. Cards show name, amount/split, and date/currency, with other settings collapsed by default.
+- 📥 **CSV Import** - Map columns and preview transactions before importing. Quote tags containing commas: `"Paris, Amsterdam", London` imports as two tags, `Paris, Amsterdam` and `London`. Inside a CSV cell, escape those quotes using CSV's doubled-quote format.
 - 🚀 **Hot Reload** - Development with instant reload
 - ☁️ **Serverless Ready** - Deploy to Cloudflare Workers + Pages
 

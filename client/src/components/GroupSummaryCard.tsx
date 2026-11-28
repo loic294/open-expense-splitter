@@ -272,7 +272,7 @@ export default function GroupSummaryCard({
               {resolvingRates ? "Loading FX rates…" : ""}
             </span>
             <select
-              className="select select-xs"
+              className="select min-h-11 md:min-h-6 md:select-xs"
               value={displayCurrency}
               disabled={loadingCurrencyPreference || savingCurrencyPreference}
               onChange={(e) => updateDisplayCurrency(e.target.value)}
@@ -318,7 +318,7 @@ export default function GroupSummaryCard({
                   key={member.id}
                   className="rounded-md border border-base-300 p-2"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 break-words">
                     <MemberIdentity member={member} />
                     <span className={`${tone} text-sm font-medium`}>
                       {net > 0.01

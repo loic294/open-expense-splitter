@@ -6,6 +6,7 @@ import {
   getUserIdFromSub,
 } from "../utils/auth";
 import { normalizeCurrency } from "../utils/currency";
+import { parseTags } from "../utils/tags";
 import { serializeSplitData } from "../utils/splitData";
 import { sanitizeImportRow, parseSplitFromCsv } from "../utils/csvSanitize";
 import { createId } from "../utils/id";
@@ -48,11 +49,7 @@ export function createSpendingsRouter({ db }: RouteDeps) {
       const tagSet = new Set<string>();
       tagResults.forEach((row) => {
         if (row.tags) {
-          row.tags
-            .split(",")
-            .map((tag) => tag.trim())
-            .filter(Boolean)
-            .forEach((tag) => tagSet.add(tag));
+          parseTags(row.tags).forEach((tag) => tagSet.add(tag));
         }
       });
       const tags = Array.from(tagSet).sort();

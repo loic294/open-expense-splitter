@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApiCall } from "../api";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
+import MobileTransactionCard from "./MobileTransactionCard";
+import { parseTags, serializeTags } from "../utils/tags";
 import type {
   Group,
   GroupMember,
@@ -48,10 +50,7 @@ function addTags(
   tags: string,
   setTags: (updater: (prev: string[]) => string[]) => void,
 ) {
-  const nextTags = tags
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  const nextTags = parseTags(tags);
 
   if (nextTags.length === 0) {
     return;
@@ -228,7 +227,7 @@ function AdvancedSplitModal({
       aria-modal="true"
       aria-labelledby="split-modal-title"
     >
-      <div className="modal-box max-w-2xl">
+      <div className="modal-box w-[calc(100%-1rem)] max-w-2xl max-h-[calc(100dvh-2rem)] p-4 sm:p-6 [&_.btn]:min-h-11 [&_.select]:min-h-11 [&_.select]:text-base sm:[&_.select]:text-sm">
         <h3 id="split-modal-title" className="font-semibold text-lg">
           Advanced split
         </h3>
@@ -259,7 +258,7 @@ function AdvancedSplitModal({
               {members.map((member) => (
                 <label
                   key={member.id}
-                  className="label cursor-pointer justify-start gap-3"
+                  className="label min-h-11 whitespace-normal cursor-pointer justify-start gap-3"
                 >
                   <input
                     type="checkbox"
@@ -286,12 +285,12 @@ function AdvancedSplitModal({
                     splitData.includedMemberIds.includes(member.id),
                   )
                   .map((member) => (
-                    <label key={member.id} className="flex items-center gap-3">
-                      <span className="min-w-32 text-sm">
+                    <label key={member.id} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <span className="min-w-0 break-words sm:w-32 sm:shrink-0 text-sm">
                         {memberName(member)}
                       </span>
                       <input
-                        className="input input-sm w-full"
+                        className="input min-w-0 w-full text-base sm:input-sm"
                         type="number"
                         min="0"
                         step="0.01"
@@ -641,7 +640,7 @@ function CsvImportModal({
       aria-modal="true"
       aria-labelledby="csv-modal-title"
     >
-      <div className="modal-box max-w-6xl">
+      <div className="modal-box w-[calc(100%-1rem)] max-w-6xl max-h-[calc(100dvh-2rem)] p-3 sm:p-6 break-words [&_.select]:min-w-0 [&_.select]:max-w-full [&_.select]:min-h-11 [&_.select]:text-base [&_.btn]:min-h-11 sm:[&_.select]:text-sm">
         <h3 id="csv-modal-title" className="font-semibold text-lg">
           Import transactions from CSV
         </h3>
@@ -861,12 +860,9 @@ function CsvImportModal({
                         <td>
                           <div className="flex flex-wrap gap-1">
                             {row.tags
-                              ? row.tags
-                                  .split(",")
-                                  .map((tag) => tag.trim())
-                                  .filter(Boolean)
+                              ? parseTags(row.tags)
                                   .map((tag) => (
-                                    <span key={tag} className="badge badge-xs">
+                                    <span key={tag} className="badge badge-xs h-auto min-h-5 whitespace-normal py-1">
                                       {emojiMap.tag[tag] && (
                                         <span>{emojiMap.tag[tag]}</span>
                                       )}
@@ -1162,10 +1158,7 @@ export default function TransactionSection({
           Array.from(
             new Set(
               nextTransactions.flatMap((transaction) =>
-                transaction.tags
-                  .split(",")
-                  .map((tag) => tag.trim())
-                  .filter(Boolean),
+                parseTags(transaction.tags),
               ),
             ),
           ).sort(),
@@ -1631,14 +1624,14 @@ export default function TransactionSection({
           <div className="join">
             <button
               type="button"
-              className="btn btn-sm join-item"
+              className="btn min-h-11 md:min-h-8 md:btn-sm join-item"
               onClick={openCsvPicker}
             >
               Import CSV
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-primary join-item"
+              className="btn min-h-11 md:min-h-8 md:btn-sm btn-primary join-item"
               onClick={createTransaction}
             >
               New expense
@@ -1676,14 +1669,14 @@ export default function TransactionSection({
         <div className="card-body p-3 md:p-4 gap-3">
           <h2 className="card-title text-base">Transactions</h2>
           {selectedRowIds.size > 0 && (
-            <div className="alert alert-info alert-soft gap-3">
+            <div className="alert alert-info alert-soft flex flex-col items-stretch md:flex-row gap-3">
               <div className="flex-1">
                 <span className="font-semibold">
                   {selectedRowIds.size} row
                   {selectedRowIds.size !== 1 ? "s" : ""} selected
                 </span>
               </div>
-              <div className="flex flex-col md:flex-row gap-2 items-end">
+              <div className="flex min-w-0 flex-col md:flex-row flex-wrap gap-2 items-stretch md:items-end">
                 <div className="flex gap-2 w-full md:w-auto">
                   <select
                     className="select select-sm flex-1"
@@ -1867,10 +1860,10 @@ export default function TransactionSection({
             </div>
           ) : transactions.length > 0 ? (
             <>
-              <div className="flex items-center gap-3 mb-3">
+              <div className="flex items-center gap-2 mb-3">
                 <label className="text-sm font-medium">Sort by:</label>
                 <select
-                  className="select select-sm"
+                  className="select select-sm min-w-0 flex-1 md:flex-none md:w-48"
                   value={sortField}
                   onChange={(e) =>
                     setSortField(e.target.value as typeof sortField)
@@ -1895,7 +1888,41 @@ export default function TransactionSection({
                   {sortDirection === "asc" ? "↑" : "↓"}
                 </button>
               </div>
-              <div className="overflow-x-auto rounded-md border border-base-300">
+              <div className="flex flex-col gap-3 md:hidden">
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    checked={selectedRowIds.size === transactions.length}
+                    onChange={(event) => setSelectedRowIds(event.target.checked ? new Set(transactions.map((item) => item.id)) : new Set())}
+                  />
+                  Select all transactions
+                </label>
+                {sortedTransactions.map((transaction) => (
+                  <MobileTransactionCard
+                    key={transaction.id}
+                    transaction={transaction}
+                    members={group.members}
+                    categories={categories}
+                    saving={!!savingTransactions[transaction.id]}
+                    selected={selectedRowIds.has(transaction.id)}
+                    splitSummary={compactSplitLabel(transaction, group.members)}
+                    onSelect={(selected) => setSelectedRowIds((prev) => {
+                      const next = new Set(prev);
+                      if (selected) next.add(transaction.id);
+                      else next.delete(transaction.id);
+                      return next;
+                    })}
+                    onChange={(patch) => updateTransactionLocal(transaction.id, (item) => ({ ...item, ...patch }))}
+                    onSave={(patch) => updateTransaction(transaction.id, (item) => ({ ...item, ...patch }))}
+                    onSplit={() => openAdvancedSplitEditor(transaction)}
+                    onNewCategory={() => setNewCategoryDialog({ open: true, inputValue: "", transactionId: transaction.id })}
+                    onNewTag={() => setNewTagDialog({ open: true, inputValue: "", transactionId: transaction.id })}
+                    onDelete={() => setDeleteConfirmation({ transactionId: transaction.id, transactionName: transaction.name || "this transaction" })}
+                  />
+                ))}
+              </div>
+              <div className="hidden md:block overflow-x-auto rounded-md border border-base-300">
                 <table className="table table-zebra [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 w-full [&_td]:align-middle">
                   <thead>
                     <tr>
@@ -2180,19 +2207,16 @@ export default function TransactionSection({
                         {getVisibleColumns(group).includes("tags") && (
                           <td>
                             <div className="flex flex-wrap gap-1 items-center">
-                              {transaction.tags
-                                .split(",")
-                                .map((tag) => tag.trim())
-                                .filter(Boolean)
+                              {parseTags(transaction.tags)
                                 .map((tag) => (
                                   <div
                                     key={tag}
-                                    className="badge badge-sm badge-outline gap-1.5"
+                                    className="badge badge-sm badge-outline h-auto min-h-6 gap-1.5 py-1"
                                   >
                                     {emojiMap.tag[tag] && (
                                       <span>{emojiMap.tag[tag]}</span>
                                     )}
-                                    {tag}
+                                    <span className="break-words">{tag}</span>
                                     <button
                                       type="button"
                                       className="btn btn-ghost btn-xs p-0 h-4 w-4 min-h-fit"
@@ -2201,11 +2225,7 @@ export default function TransactionSection({
                                           transaction.id,
                                           (item) => ({
                                             ...item,
-                                            tags: item.tags
-                                              .split(",")
-                                              .map((t) => t.trim())
-                                              .filter((t) => t && t !== tag)
-                                              .join(", "),
+                                            tags: serializeTags(parseTags(item.tags).filter((t) => t !== tag)),
                                           }),
                                         )
                                       }
@@ -2230,10 +2250,7 @@ export default function TransactionSection({
                                         });
                                         event.target.value = "";
                                       } else if (value) {
-                                        const currentTags = transaction.tags
-                                          .split(",")
-                                          .map((t) => t.trim())
-                                          .filter(Boolean);
+                                        const currentTags = parseTags(transaction.tags);
                                         if (!currentTags.includes(value)) {
                                           const newTags = [
                                             ...currentTags,
@@ -2243,10 +2260,10 @@ export default function TransactionSection({
                                             transaction.id,
                                             (item) => ({
                                               ...item,
-                                              tags: newTags.join(", "),
+                                              tags: serializeTags(newTags),
                                             }),
                                           );
-                                          addTags(value, setTags);
+                                          addTags(serializeTags([value]), setTags);
                                         }
                                         event.target.value = "";
                                       }
@@ -2256,7 +2273,7 @@ export default function TransactionSection({
                                     {tags
                                       .filter(
                                         (tag) =>
-                                          !transaction.tags.includes(tag),
+                                          !parseTags(transaction.tags).includes(tag),
                                       )
                                       .map((tag) => (
                                         <option key={tag} value={tag}>
@@ -2490,7 +2507,7 @@ export default function TransactionSection({
           aria-modal="true"
           aria-labelledby="new-category-title"
         >
-          <div className="modal-box max-w-md">
+          <div className="modal-box w-[calc(100%-1rem)] max-w-md max-h-[calc(100dvh-2rem)] p-4 sm:p-6 break-words [&_.btn]:min-h-11">
             <h3 id="new-category-title" className="font-semibold text-lg">
               Add new category
             </h3>
@@ -2498,7 +2515,7 @@ export default function TransactionSection({
               autoFocus
               type="text"
               placeholder="Enter category name"
-              className="input input-bordered w-full mt-3"
+              className="input w-full mt-3 text-base"
               value={newCategoryDialog.inputValue}
               onChange={(e) =>
                 setNewCategoryDialog((prev) => ({
@@ -2586,7 +2603,7 @@ export default function TransactionSection({
           aria-modal="true"
           aria-labelledby="new-tag-title"
         >
-          <div className="modal-box max-w-md">
+          <div className="modal-box w-[calc(100%-1rem)] max-w-md max-h-[calc(100dvh-2rem)] p-4 sm:p-6 break-words [&_.btn]:min-h-11">
             <h3 id="new-tag-title" className="font-semibold text-lg">
               Add new tag
             </h3>
@@ -2594,7 +2611,7 @@ export default function TransactionSection({
               autoFocus
               type="text"
               placeholder="Enter tag name"
-              className="input input-bordered w-full mt-3"
+              className="input w-full mt-3 text-base"
               value={newTagDialog.inputValue}
               onChange={(e) =>
                 setNewTagDialog((prev) => ({
@@ -2606,18 +2623,14 @@ export default function TransactionSection({
                 if (e.key === "Enter") {
                   const value = newTagDialog.inputValue.trim();
                   if (value && !tags.includes(value)) {
-                    addTags(value, setTags);
+                    addTags(serializeTags([value]), setTags);
                     if (newTagDialog.transactionId) {
-                      const currentTags =
-                        transactions
-                          .find((t) => t.id === newTagDialog.transactionId)
-                          ?.tags.split(",")
-                          .map((t) => t.trim())
-                          .filter(Boolean) || [];
+                      const currentTags = parseTags(transactions
+                        .find((t) => t.id === newTagDialog.transactionId)?.tags || "");
                       const newTags = [...currentTags, value].sort();
                       updateTransaction(newTagDialog.transactionId, (item) => ({
                         ...item,
-                        tags: newTags.join(", "),
+                        tags: serializeTags(newTags),
                       }));
                     }
                     setNewTagDialog({
@@ -2655,18 +2668,14 @@ export default function TransactionSection({
                 onClick={() => {
                   const value = newTagDialog.inputValue.trim();
                   if (value && !tags.includes(value)) {
-                    addTags(value, setTags);
+                    addTags(serializeTags([value]), setTags);
                     if (newTagDialog.transactionId) {
-                      const currentTags =
-                        transactions
-                          .find((t) => t.id === newTagDialog.transactionId)
-                          ?.tags.split(",")
-                          .map((t) => t.trim())
-                          .filter(Boolean) || [];
+                      const currentTags = parseTags(transactions
+                        .find((t) => t.id === newTagDialog.transactionId)?.tags || "");
                       const newTags = [...currentTags, value].sort();
                       updateTransaction(newTagDialog.transactionId, (item) => ({
                         ...item,
-                        tags: newTags.join(", "),
+                        tags: serializeTags(newTags),
                       }));
                     }
                     setNewTagDialog({
@@ -2690,7 +2699,7 @@ export default function TransactionSection({
           aria-modal="true"
           aria-labelledby="delete-modal-title"
         >
-          <div className="modal-box max-w-md">
+          <div className="modal-box w-[calc(100%-1rem)] max-w-md max-h-[calc(100dvh-2rem)] p-4 sm:p-6 break-words [&_.btn]:min-h-11">
             <h3 id="delete-modal-title" className="font-semibold text-lg">
               Delete transaction
             </h3>
@@ -2729,7 +2738,7 @@ export default function TransactionSection({
           aria-modal="true"
           aria-labelledby="bulk-delete-modal-title"
         >
-          <div className="modal-box max-w-md">
+          <div className="modal-box w-[calc(100%-1rem)] max-w-md max-h-[calc(100dvh-2rem)] p-4 sm:p-6 break-words [&_.btn]:min-h-11">
             <h3 id="bulk-delete-modal-title" className="font-semibold text-lg">
               Delete {bulkDeleteConfirmation} transaction
               {bulkDeleteConfirmation !== 1 ? "s" : ""}

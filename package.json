@@ -8,6 +8,7 @@
     "server"
   ],
   "scripts": {
+    "test": "tsx --test tests/*.test.ts",
     "dev": "docker compose up",
     "build": "docker compose build",
     "down": "docker compose down"
