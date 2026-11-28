@@ -12,8 +12,9 @@ import { sanitizeImportRow, parseSplitFromCsv } from "../utils/csvSanitize";
 import { createId } from "../utils/id";
 import { canAccessBatch } from "../db/batches";
 import { getBatchMembers, getBatchMemberIds } from "../db/members";
-import { getSpendingsForBatch } from "../db/spendings";
+import { getSpendingsForBatch, getSpending } from "../db/spendings";
 import type { D1PreparedStatement } from "../../platform/sql-adapter";
+import { delegatedExpenseError } from "../utils/expenseInput";
 
 export function createSpendingsRouter({ db }: RouteDeps) {
   const router = new Hono<HonoCtx>();
@@ -27,7 +28,13 @@ export function createSpendingsRouter({ db }: RouteDeps) {
       if (!(await canAccessBatch(db, userId, batchId)))
         return c.json({ error: "Forbidden" }, 403);
 
-      const spendings = await getSpendingsForBatch(db, batchId);
+      const limit = Number(c.req.query("limit") || 200);
+      const offset = Number(c.req.query("offset") || 0);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200 || !Number.isSafeInteger(offset) || offset < 0) {
+        return c.json({ error: "limit must be 1-200 and offset must be a nonnegative integer" }, 400);
+      }
+      const page = await getSpendingsForBatch(db, batchId, { limit: limit + 1, offset });
+      const spendings = page.slice(0, limit);
       const { results: categoryResults } = await db
         .prepare(
           `SELECT DISTINCT category FROM spendings
@@ -59,6 +66,7 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         categories: categoryResults.map((r) => r.category),
         tags,
         total: spendings.length,
+        nextOffset: page.length > limit ? offset + limit : null,
       });
     } catch (err) {
       console.error("[GET /api/spendings] Error:", {
@@ -252,6 +260,10 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         return c.json({ error: "Forbidden" }, 403);
 
       const batchMemberIds = await getBatchMemberIds(db, body.batchId);
+      if (auth.apiScopes !== undefined) {
+        const error = delegatedExpenseError(body, batchMemberIds);
+        if (error) return c.json({ error }, 400);
+      }
       const paidById =
         body.paidById && batchMemberIds.includes(body.paidById)
           ? body.paidById
@@ -287,8 +299,7 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         )
         .run();
 
-      const allSpendings = await getSpendingsForBatch(db, body.batchId);
-      const created = allSpendings.find((s) => s.id === id);
+      const created = await getSpending(db, id);
       return c.json(
         { id, message: "Spending recorded", spending: created },
         201,
@@ -311,7 +322,7 @@ export function createSpendingsRouter({ db }: RouteDeps) {
       const auth = requireAuth(c);
       const userId = getUserIdFromSub(auth.sub);
       const spendingId = c.req.param("id");
-      const body = await c.req.json<{
+      let body = await c.req.json<{
         batchId?: string;
         amount?: number;
         name?: string;
@@ -324,12 +335,26 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         splitType?: string;
         splitData?: unknown;
       }>();
+      const changedFields = Object.keys(body);
 
-      const existing = await db
-        .prepare("SELECT id, batch_id FROM spendings WHERE id = ?")
-        .bind(spendingId)
-        .first<{ id: string; batch_id: string | null }>();
+      const existing = await getSpending(db, spendingId);
       if (!existing) return c.json({ error: "Transaction not found" }, 404);
+      if (!existing.batch_id || !(await canAccessBatch(db, userId, existing.batch_id))) {
+        return c.json({ error: "Forbidden" }, 403);
+      }
+      if (auth.apiScopes !== undefined) {
+        if (body.batchId !== undefined && body.batchId !== existing.batch_id) {
+          return c.json({ error: "Delegated updates cannot move expenses between groups" }, 400);
+        }
+        body = {
+          batchId: existing.batch_id, amount: existing.amount, name: existing.name,
+          description: existing.details || "", currency: existing.currency,
+          transactionDate: existing.transaction_date, category: existing.category || "",
+          tags: existing.tags || "", paidById: existing.paid_by_id,
+          splitType: existing.split_type, splitData: existing.split_data,
+          ...body,
+        };
+      }
 
       const batchId = body.batchId || existing.batch_id;
       if (!batchId) return c.json({ error: "batchId is required" }, 400);
@@ -337,6 +362,10 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         return c.json({ error: "Forbidden" }, 403);
 
       const batchMemberIds = await getBatchMemberIds(db, batchId);
+      if (auth.apiScopes !== undefined) {
+        const error = delegatedExpenseError(body, batchMemberIds);
+        if (error) return c.json({ error }, 400);
+      }
       const paidById =
         body.paidById && batchMemberIds.includes(body.paidById)
           ? body.paidById
@@ -344,6 +373,29 @@ export function createSpendingsRouter({ db }: RouteDeps) {
       const transactionName = (body.name || "").trim() || "New transaction";
       const details = (body.description || "").trim();
       const currency = normalizeCurrency(body.currency);
+
+      if (auth.apiScopes !== undefined) {
+        const updates: Record<string, { column: string; value: unknown }> = {
+          name: { column: "name", value: transactionName },
+          description: { column: "details", value: details || null },
+          amount: { column: "amount", value: body.amount },
+          currency: { column: "currency", value: currency },
+          transactionDate: { column: "date", value: body.transactionDate },
+          category: { column: "category", value: body.category?.trim() || null },
+          tags: { column: "tags", value: body.tags?.trim() || null },
+          paidById: { column: "paid_by_id", value: paidById },
+          splitType: { column: "split_type", value: body.splitType || "equal" },
+          splitData: { column: "split_data", value: serializeSplitData(body.splitData) },
+        };
+        if (!changedFields.length || changedFields.some((key) => !updates[key])) {
+          return c.json({ error: "Provide supported expense fields to update; group changes are not supported" }, 400);
+        }
+        const changes = changedFields.map((key) => updates[key]);
+        if (changedFields.includes("name")) changes.push({ column: "description", value: transactionName });
+        await db.prepare(`UPDATE spendings SET ${changes.map((change) => `${change.column} = ?`).join(", ")} WHERE id = ?`)
+          .bind(...changes.map((change) => change.value), spendingId).run();
+        return c.json(await getSpending(db, spendingId));
+      }
 
       await db
         .prepare(
@@ -370,8 +422,7 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         )
         .run();
 
-      const allSpendings = await getSpendingsForBatch(db, batchId);
-      return c.json(allSpendings.find((s) => s.id === spendingId) ?? null);
+      return c.json(await getSpending(db, spendingId));
     } catch (err) {
       console.error("[PATCH /api/spendings/:id] Error:", {
         transactionId: c.req.param("id"),

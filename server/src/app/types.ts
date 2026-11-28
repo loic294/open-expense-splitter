@@ -1,7 +1,8 @@
 import type { AuthContext } from "../auth";
 import type { D1Database } from "../platform/sql-adapter";
+import type { McpConfig } from "../mcp/config";
 
-export type Variables = { auth: AuthContext | null };
+export type Variables = { auth: AuthContext | null; requestId: string };
 export type HonoCtx = { Variables: Variables };
 
 export type ApiAppOptions = {
@@ -12,6 +13,7 @@ export type ApiAppOptions = {
   appName: string;
   healthMessage: string;
   runtime: string;
+  mcp?: McpConfig;
 };
 
 export type TemporaryMemberPayload = {

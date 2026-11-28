@@ -1,8 +1,9 @@
 import { createApiApp } from "./app/createApiApp";
 import { createD1Database, type D1Database } from "./platform/sql-adapter";
 import { createWorkerTokenVerifier } from "./platform/worker-auth";
+import { readMcpConfig, type McpEnvironment } from "./mcp/config";
 
-type WorkerBindings = {
+type WorkerBindings = McpEnvironment & {
   DB: D1Database;
   AUTH0_DOMAIN: string;
   AUTH0_CLIENT_ID: string;
@@ -45,12 +46,14 @@ function createWorkerApp(env: WorkerBindings) {
     verifyToken: createWorkerTokenVerifier({
       domain: env.AUTH0_DOMAIN,
       clientId: env.AUTH0_CLIENT_ID,
+      apiAudience: env.AUTH0_API_AUDIENCE,
     }),
     getAllowedCorsOrigins: () => getAllowedCorsOrigins(env),
     getFrontendBaseUrl: () => getFrontendBaseUrl(env),
     appName: "Open Expense Splitter API",
     healthMessage: "Worker is running",
     runtime: "cloudflare-workers",
+    mcp: readMcpConfig(env),
   });
 }
 

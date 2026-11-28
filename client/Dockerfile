@@ -11,6 +11,7 @@ RUN npm install --include=optional
 
 COPY client/ .
 COPY server/src/app/utils/themes.ts /app/server/src/app/utils/themes.ts
+COPY server/src/app/utils/expenseSummary.ts /app/server/src/app/utils/expenseSummary.ts
 
 EXPOSE 5173
 

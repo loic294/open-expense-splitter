@@ -21,6 +21,7 @@ export function createContactsRouter({ db, frontendBaseUrl }: RouteDeps) {
       const auth = requireAuth(c);
       const userId = getUserIdFromSub(auth.sub);
       const contacts = await getKnownContacts(db, userId);
+      if (auth.apiScopes !== undefined) return c.json({ contacts });
       const { results } = await db
         .prepare(
           `SELECT id, email, token, status, created_at, accepted_at

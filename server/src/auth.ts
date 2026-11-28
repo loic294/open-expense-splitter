@@ -1,9 +1,11 @@
 import { Context, Next } from "hono";
 import jwt from "jsonwebtoken";
 import jwksRsa from "jwks-rsa";
+import { authContextFromClaims } from "./app/utils/accessToken";
 
 const auth0Domain = process.env.AUTH0_DOMAIN;
 const auth0ClientId = process.env.AUTH0_CLIENT_ID;
+const apiAudience = process.env.AUTH0_API_AUDIENCE;
 
 if (!auth0Domain || !auth0ClientId) {
   console.warn(
@@ -15,6 +17,7 @@ export interface AuthContext {
   userId: string;
   email: string;
   sub: string;
+  apiScopes?: string[];
 }
 
 const jwksClient = auth0Domain
@@ -78,7 +81,7 @@ export async function verifyNodeToken(
     const verifyOptions: jwt.VerifyOptions = {
       algorithms: ["RS256"],
       issuer: `https://${auth0Domain}/`,
-      audience: auth0ClientId,
+      audience: apiAudience ? [auth0ClientId, apiAudience] : auth0ClientId,
     };
 
     const payload = jwt.verify(
@@ -88,11 +91,7 @@ export async function verifyNodeToken(
     ) as jwt.JwtPayload;
 
     console.debug("[auth] token verified for sub:", payload.sub);
-    return {
-      userId: payload.sub ?? "",
-      email: (payload.email as string | undefined) ?? "",
-      sub: payload.sub ?? "",
-    };
+    return authContextFromClaims(payload, apiAudience);
   } catch (error) {
     console.error("[auth] Token verification failed:", error);
     return null;

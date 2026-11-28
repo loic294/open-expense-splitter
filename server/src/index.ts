@@ -3,6 +3,7 @@ import db, { initializeDB } from "./db";
 import { verifyNodeToken } from "./auth";
 import { createApiApp } from "./app/createApiApp";
 import { createSqliteD1Database } from "./platform/sql-adapter";
+import { readMcpConfig } from "./mcp/config";
 
 initializeDB();
 
@@ -54,6 +55,7 @@ const app = createApiApp({
   appName: "Open Expense Splitter API",
   healthMessage: "Backend is running",
   runtime: "node",
+  mcp: readMcpConfig(process.env),
 });
 
 const port = parseInt(process.env.PORT || "3000", 10);
