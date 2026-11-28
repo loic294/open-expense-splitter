@@ -3,6 +3,7 @@ import { normalizeCurrency, SUPPORTED_CURRENCIES } from "../utils/spending";
 import { readLocalData, updateLocalData, type LocalData, type Operation, type Row, type Snapshot } from "./store";
 import type { callApi } from "../api";
 import type { Group, ProfileForm, SplitData, TemporaryMemberInput } from "../types";
+import { validateThemePreferences, isThemeName } from "../../../server/src/app/utils/themes";
 
 export type Transport = (endpoint: string, options?: RequestInit) => ReturnType<typeof callApi>;
 interface MutationBody extends Partial<ProfileForm> {
@@ -94,7 +95,7 @@ function operationFor(endpoint: string, method: string, body: MutationBody, data
   let value: Row | null = null;
   let label = endpoint;
   const expense = endpoint.match(/^\/api\/spendings(?:\/([^/]+))?$/);
-  const group = endpoint.match(/^\/api\/groups\/([^/]+)(?:\/(currency-preference|column-visibility))?$/);
+  const group = endpoint.match(/^\/api\/groups\/([^/]+)(?:\/(currency-preference|column-visibility|theme))?$/);
   const emoji = endpoint.match(/^\/api\/batches\/([^/]+)\/emojis(?:\/(category|tag)\/(.+))?$/);
   if (expense && (
     (!expense[1] && method === "POST") ||
@@ -122,8 +123,18 @@ function operationFor(endpoint: string, method: string, body: MutationBody, data
     };
   } else if (endpoint === "/api/me" && method === "PATCH") {
     resource = "profile";
-    value = { ...snapshot.resources.profile, name: String(body.name || "").trim(), email: String(body.email || "").trim().toLowerCase(), picture: String(body.picture || "").trim() };
+    validateThemePreferences({ ...snapshot.resources.profile, ...body });
+    value = { ...snapshot.resources.profile, name: String(body.name || "").trim(), email: String(body.email || "").trim().toLowerCase(), picture: String(body.picture || "").trim(),
+      theme: body.theme ?? snapshot.resources.profile?.theme ?? "system",
+      custom_theme: body.custom_theme ?? snapshot.resources.profile?.custom_theme ?? "",
+      override_group_theme: body.override_group_theme ?? snapshot.resources.profile?.override_group_theme ?? 0 };
     label = "Save profile";
+  } else if (group && group[2] === "theme" && method === "PUT") {
+    resource = `group:${group[1]}`;
+    if (!snapshot.resources[resource]) throw new Error("Connect to load this group's settings first.");
+    if (!isThemeName(body.theme, false)) throw new Error("Invalid group theme");
+    value = { ...snapshot.resources[resource], theme: body.theme };
+    label = "Save group theme";
   } else if (group && group[2] && method === "PUT") {
     resource = `${group[2] === "currency-preference" ? "currency" : "columns"}:${group[1]}`;
     value = { ...snapshot.resources[resource], ...(group[2] === "currency-preference" ? { currency: normalizeCurrency(body.currency) } : { visible_columns: (body.visibleColumns || []).join(",") }) };
@@ -137,7 +148,8 @@ function operationFor(endpoint: string, method: string, body: MutationBody, data
     const temp = existing.members.filter((member) => member.is_temporary).map((member) => ({ id: member.id, name: member.name || "", email: member.temporary_email || member.email || "" }));
     if ((body.inviteEmails || []).length || JSON.stringify([...(body.memberIds || realIds)].sort()) !== JSON.stringify(realIds) ||
       JSON.stringify(body.temporaryMembers || temp) !== JSON.stringify(temp)) return null;
-    value = { ...snapshot.resources[resource], name: (body.name || "").trim(), emoji: body.emoji || existing.emoji, description: snapshot.resources[resource]?.description ?? null };
+    value = { ...snapshot.resources[resource], name: (body.name || "").trim(), emoji: body.emoji || existing.emoji, description: snapshot.resources[resource]?.description ?? null,
+      theme: existing.theme ?? "system" };
     label = `Save group: ${body.name}`;
   } else if (emoji && ["POST", "DELETE"].includes(method)) {
     resource = `emoji:${emoji[1]}:${emoji[2] || body.type}:${emoji[3] || encodeURIComponent(body.name || "")}`;

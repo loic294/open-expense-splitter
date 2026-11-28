@@ -296,7 +296,7 @@ export default function GroupSummaryCard({
             <h2 id="group-summary-heading" className="card-title text-base">
               Group summary
             </h2>
-            <span className="badge badge-soft badge-primary">
+            <span className="badge badge-primary">
               Total: {currencyLabel(summary.totalExpenses, displayCurrency)}
             </span>
           </div>

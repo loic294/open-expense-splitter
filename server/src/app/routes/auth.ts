@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { HonoCtx, RouteDeps } from "../types";
+import { validateThemePreferences } from "../utils/themes";
 import {
   requireAuth,
   isUnauthorizedError,
@@ -36,7 +37,7 @@ export function createAuthRouter({ db }: RouteDeps) {
       const auth = requireAuth(c);
       const user = await db
         .prepare(
-          "SELECT id, auth0_id, email, name, picture, created_at FROM users WHERE auth0_id = ?",
+          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, created_at FROM users WHERE auth0_id = ?",
         )
         .bind(auth.sub)
         .first();
@@ -92,7 +93,20 @@ export function createAuthRouter({ db }: RouteDeps) {
         name?: string;
         email?: string;
         picture?: string;
+        theme?: string;
+        custom_theme?: string;
+        override_group_theme?: number;
       }>();
+      const existing = await db.prepare(
+        "SELECT theme, custom_theme, override_group_theme FROM users WHERE auth0_id = ?",
+      ).bind(auth.sub).first();
+      if (!existing) return c.json({ error: "User not found" }, 404);
+      try {
+        validateThemePreferences({ ...existing, ...body });
+      } catch (error) {
+        console.error("[PATCH /api/me] Invalid theme:", error);
+        return c.json({ error: error instanceof Error ? error.message : "Invalid theme" }, 400);
+      }
       const name = (body.name || "").trim();
       const email = (body.email || "").trim().toLowerCase();
       const picture = (body.picture || "").trim();
@@ -102,16 +116,19 @@ export function createAuthRouter({ db }: RouteDeps) {
       const result = await db
         .prepare(
           `UPDATE users
-       SET name = ?, email = ?, picture = ?, updated_at = CURRENT_TIMESTAMP
+       SET name = ?, email = ?, picture = ?,
+           theme = COALESCE(?, theme), custom_theme = COALESCE(?, custom_theme),
+           override_group_theme = COALESCE(?, override_group_theme), updated_at = CURRENT_TIMESTAMP
        WHERE auth0_id = ?`,
         )
-        .bind(name || null, email, picture || null, auth.sub)
+        .bind(name || null, email, picture || null, body.theme ?? null,
+          body.custom_theme ?? null, body.override_group_theme ?? null, auth.sub)
         .run();
       if (!result.meta.changes) return c.json({ error: "User not found" }, 404);
 
       const updated = await db
         .prepare(
-          "SELECT id, auth0_id, email, name, picture, created_at, updated_at FROM users WHERE auth0_id = ?",
+          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, created_at, updated_at FROM users WHERE auth0_id = ?",
         )
         .bind(auth.sub)
         .first();

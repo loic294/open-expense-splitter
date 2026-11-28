@@ -2,9 +2,21 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import tailwindcss from "@tailwindcss/vite";
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   plugins: [
+    {
+      name: "pre-render-preferences",
+      async transformIndexHtml() {
+        const result = await build({
+          entryPoints: [fileURLToPath(new URL("./src/bootstrap.ts", import.meta.url))],
+          bundle: true, write: false, format: "iife", minify: true, target: "es2020",
+        });
+        return [{ tag: "script", children: result.outputFiles[0].text, injectTo: "head-prepend" }];
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

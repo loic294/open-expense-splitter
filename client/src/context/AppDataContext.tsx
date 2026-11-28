@@ -15,6 +15,7 @@ import type {
   GroupMember,
   ProfileForm,
   TransactionColumnType,
+  ThemeName,
 } from "../types";
 import { getBaseUrl, isUnauthenticatedPath } from "../utils/authRoutes";
 import { useOffline } from "../offline/context";
@@ -36,6 +37,7 @@ interface AppDataContextValue {
   acceptGroupInvite: (token: string) => Promise<{ groupId: string }>;
   refreshProfile: () => Promise<ProfileForm | null>;
   saveProfile: (profile: ProfileForm) => Promise<ProfileForm>;
+  saveGroupTheme: (groupId: string, theme: ThemeName) => Promise<void>;
   refreshGroups: () => Promise<Group[]>;
   saveGroup: (
     form: GroupForm,
@@ -58,7 +60,21 @@ const defaultProfile: ProfileForm = {
   name: "",
   email: "",
   picture: "",
+  theme: "system",
+  custom_theme: "",
+  override_group_theme: 0,
 };
+
+function normalizeProfile(profile: Partial<ProfileForm>): ProfileForm {
+  return {
+    name: profile.name || "",
+    email: profile.email || "",
+    picture: profile.picture || "",
+    theme: profile.theme || "system",
+    custom_theme: profile.custom_theme || "",
+    override_group_theme: profile.override_group_theme || 0,
+  };
+}
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
@@ -95,11 +111,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try {
       setLoadingProfile(true);
       const nextProfile = (await apiCall("/api/me")) as Partial<ProfileForm>;
-      const normalizedProfile = {
-        name: nextProfile.name || "",
-        email: nextProfile.email || "",
-        picture: nextProfile.picture || "",
-      };
+      const normalizedProfile = normalizeProfile(nextProfile);
       setProfile(normalizedProfile);
       return normalizedProfile;
     } catch (error) {
@@ -117,11 +129,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify(nextProfile),
       })) as Partial<ProfileForm>;
 
-      const normalizedProfile = {
-        name: updated.name || "",
-        email: updated.email || "",
-        picture: updated.picture || "",
-      };
+      const normalizedProfile = normalizeProfile(updated);
       setProfile(normalizedProfile);
       return normalizedProfile;
     },
@@ -141,6 +149,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoadingGroups(false);
     }
+  }, [apiCall]);
+
+  const saveGroupTheme = useCallback(async (groupId: string, theme: ThemeName) => {
+    await apiCall(`/api/groups/${groupId}/theme`, {
+      method: "PUT", body: JSON.stringify({ theme }),
+    });
+    setGroups((previous) => previous.map((group) => group.id === groupId ? { ...group, theme } : group));
   }, [apiCall]);
 
   const refreshContacts = useCallback(async () => {
@@ -347,6 +362,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       acceptGroupInvite,
       refreshProfile,
       saveProfile,
+      saveGroupTheme,
       refreshGroups,
       saveGroup,
       getGroupById,
@@ -370,6 +386,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       acceptGroupInvite,
       refreshProfile,
       saveProfile,
+      saveGroupTheme,
       refreshGroups,
       saveGroup,
       getGroupById,

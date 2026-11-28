@@ -1,3 +1,5 @@
+import type { ThemeName } from "../../server/src/app/utils/themes";
+export type { ThemeName, ThemePreferences } from "../../server/src/app/utils/themes";
 export type SplitType = "equal" | "amount" | "percent";
 
 export type TransactionColumnType =
@@ -16,6 +18,9 @@ export interface ProfileForm {
   name: string;
   email: string;
   picture: string;
+  theme?: ThemeName;
+  custom_theme?: string;
+  override_group_theme?: number;
 }
 
 export interface GroupMember {
@@ -53,6 +58,7 @@ export interface Group {
   members: GroupMember[];
   canEdit: boolean;
   visibleColumns?: TransactionColumnType[];
+  theme?: ThemeName;
 }
 
 export interface GroupForm {

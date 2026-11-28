@@ -5,6 +5,7 @@ import { getBatchMembers, getBatchMemberIds } from "../db/members";
 import { canAccessBatch } from "../db/batches";
 import { normalizeCurrency, SUPPORTED_CURRENCIES } from "../utils/currency";
 import { parseSplitData, serializeSplitData } from "../utils/splitData";
+import { validateThemePreferences, isThemeName } from "../utils/themes";
 
 type Row = Record<string, string | number | null>;
 type Resource = {
@@ -20,11 +21,11 @@ function resourceFor(key: string, userId: string): Resource | null {
   if (!["profile", "mapping"].includes(kind) && (!id || !/^[a-zA-Z0-9_-]+$/.test(id))) return null;
   switch (kind) {
     case "profile":
-      return { table: "users", keys: { id: userId }, columns: ["name", "email", "picture"] };
+      return { table: "users", keys: { id: userId }, columns: ["name", "email", "picture", "theme", "custom_theme", "override_group_theme"] };
     case "spending":
       return { table: "spendings", keys: { id }, columns: ["batch_id", "name", "description", "details", "amount", "category", "tags", "currency", "date", "paid_by_id", "split_type", "split_data"] };
     case "group":
-      return { table: "batches", keys: { id }, columns: ["name", "emoji", "description"], groupId: id, ownerOnly: true };
+      return { table: "batches", keys: { id }, columns: ["name", "emoji", "description", "theme"], groupId: id, ownerOnly: true };
     case "currency":
       return { table: "batch_user_currency_preferences", keys: { batch_id: id, user_id: userId }, columns: ["currency"], groupId: id };
     case "columns":
@@ -124,9 +125,20 @@ export function createOfflineRouter({ db }: RouteDeps) {
     const value: Row = {};
     if (body.value) {
       for (const column of columns) {
-        const item = body.value[column];
+        const item = column in body.value ? body.value[column]
+          : column === "theme" ? current?.theme ?? "system"
+          : column === "custom_theme" ? current?.custom_theme ?? ""
+          : column === "override_group_theme" ? current?.override_group_theme ?? 0
+          : undefined;
         if (item !== null && typeof item !== "string" && typeof item !== "number") return c.json({ error: `Invalid ${column}` }, 400);
         value[column] = item;
+      }
+      try {
+        if (table === "users") validateThemePreferences(value);
+        if (table === "batches" && !isThemeName(value.theme, false)) throw new Error("Invalid group theme");
+      } catch (error) {
+        console.error("[POST /api/offline/sync] Invalid theme:", error);
+        return c.json({ error: error instanceof Error ? error.message : "Invalid theme" }, 400);
       }
       if (table === "users" && !/^\S+@\S+\.\S+$/.test(String(value.email))) return c.json({ error: "Invalid email address" }, 400);
       if (table === "batches" && !String(value.name || "").trim()) return c.json({ error: "Group name is required" }, 400);

@@ -1,10 +1,13 @@
 import { AppDataProvider } from "../context/AppDataContext";
 import AppShell from "./AppShell";
+import { ThemeProvider } from "../context/ThemeContext";
+import { useOffline } from "../offline/context";
 
 export default function ProtectedAppLayout() {
+  const { user } = useOffline();
   return (
-    <AppDataProvider>
-      <AppShell />
+    <AppDataProvider key={user?.sub}>
+      <ThemeProvider><AppShell /></ThemeProvider>
     </AppDataProvider>
   );
 }
