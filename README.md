@@ -75,19 +75,101 @@ Discovery follows the configured MCP path: `/.well-known/oauth-protected-resourc
 
 ### Client setup and compatibility
 
-Use the same HTTPS MCP URL everywhere and complete the Auth0 sign-in/consent screen. Sign in to the expense web app once first so the existing account has an expense profile.
+Use `https://open-expense-splitter.loicba.me/api/mcp` everywhere. Complete the server's Auth0 configuration and deployment before finishing a connection. Sign into the expense web app once first so the existing account has an expense profile.
 
-| Client | Setup / limitation |
-| --- | --- |
-| Claude | Add a custom connector using the URL and its registered OAuth client, or an enabled registration mechanism. See [connector authentication](https://claude.com/docs/connectors/building/authentication). |
-| ChatGPT | Add an OAuth MCP app/connector with the URL and its registered OAuth client. Feature availability depends on plan and workspace settings. See [OAuth authentication](https://developers.openai.com/plugins/build/auth). |
-| Gemini CLI | Configure `mcpServers.expenses.httpUrl`; use an OAuth public-client ID and a registered loopback callback. See [Gemini CLI OAuth configuration](https://geminicli.com/docs/tools/mcp-server/). |
-| Gemini web/mobile | Add a custom app in Connected Apps in the web app; use Advanced features for pre-registered OAuth credentials when DCR is unavailable. Mobile uses the web-created connection. Google's rollout currently requires a personal US account, English and History enabled. See [eligibility and setup](https://support.google.com/gemini/answer/17209137?hl=en). |
-| GitHub Copilot desktop / CLI / IDEs | Configure an HTTP MCP server and use the client's OAuth sign-in where supported. IDEs differ in OAuth support; do not replace OAuth with a pasted bearer token. See [CLI configuration](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and [VS Code MCP setup](https://code.visualstudio.com/docs/copilot/customization/mcp-servers). |
-| GitHub Copilot cloud agent / code review | Repository-configured remote OAuth MCP servers are [not currently supported](https://docs.github.com/copilot/customizing-copilot/extending-copilot-coding-agent-with-mcp). There is deliberately no API-token workaround. |
-| Microsoft 365 Copilot / Copilot Studio | Requires its own agent/plugin or connector configuration and OAuth registration; it is not the GitHub Copilot setup. See [Microsoft OAuth MCP authentication](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/plugin-authentication-oauth). Consumer Copilot and individual IDE surfaces should not be assumed compatible. |
+Each connector needs its **own** Auth0 application and user-delegated grant to the MCP API. Web connectors use their client-specific ID and secret; public native clients use a client ID and PKCE without a secret. Never supply the server's `MCP_AUTH0_CLIENT_SECRET`, a bearer header, or a machine-to-machine grant. Register exact callback URLs, not wildcards. If the client cannot show its callback until the server is live, defer its registration, deploy the server, then return to that client.
 
-Server interoperability is covered by local protocol/OBO tests, not a certification of every client. Validate browser sign-in, consent, refresh and a read/write operation in each intended client after configuring the real tenant.
+#### Claude
+
+1. Open [Customize > Connectors](https://claude.ai/customize/connectors), then **+ Add > Add custom connector**. Enter **Expense Splitter** and the MCP URL.
+2. Continue through the detected authentication settings. Choose **Sign in now** or **Sign in when needed**, not **No sign in**.
+3. Under **OAuth client**, choose **Use your own OAuth client**. Enter the Claude-specific client ID and, for a confidential application, its client secret. Do not use automatic registration for this setup.
+4. In that Auth0 application's **Allowed Callback URLs**, register `https://claude.ai/api/mcp/auth_callback`.
+5. Click **Add**, then **Connect** if shown. Complete Auth0 sign-in and consent with the existing expense account.
+6. In a new chat, click **+ > Connectors** and enable Expense Splitter.
+
+For Team/Enterprise, an authorized owner creates the connector under **Organization settings > Connectors > Add > Custom > Web**; members then connect individually under Customize. Free accounts are limited to one custom connector. The endpoint must be publicly reachable on HTTPS port 443, even when using Claude Desktop or mobile. Sources: [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), [OAuth client choices and callback](https://claude.com/docs/connectors/custom/add-unlisted).
+
+#### ChatGPT
+
+1. On the web, open [Plugins](https://chatgpt.com/plugins), then **+ > Add custom MCP server**. Enter **Expense Splitter**, the MCP URL under **Connection**, and choose **OAuth**.
+2. Supply the ChatGPT-specific static OAuth client ID and secret in the available credential inputs. OpenAI documents static credentials but not their exact current field labels; do not substitute automatic registration or **No authentication**.
+3. Copy the **exact redirect URI** from the MCP server's management screen into its Auth0 application's **Allowed Callback URLs**. With the required advertised RFC 9207 issuer-response support, ChatGPT uses `https://chatgpt.com/connector_platform_oauth_redirect`; otherwise it uses a connection-specific redirect. The wizard checks discovery before suggesting the shared URL.
+4. Acknowledge **I understand and want to continue**, then **Create as a plugin**. Complete sign-in and consent and review the discovered tools.
+5. Install the plugin, start a new conversation, type **@**, and select it. After server tool changes, open the connection under Plugins and click **Refresh**.
+
+Full read/write custom MCP requires an eligible Business/Enterprise/Edu workspace and creation permissions; do not assume a Pro account supports this write flow. Availability and workspace policies can block creation. Sources: [custom MCP setup](https://developers.openai.com/api/docs/guides/custom-mcp-server), [connect ChatGPT](https://developers.openai.com/plugins/deploy/connect-chatgpt), [OAuth and redirect selection](https://developers.openai.com/plugins/build/auth.md).
+
+#### Gemini CLI
+
+1. Create a public Auth0 **Native** application with token-endpoint authentication **None**, Authorization Code/PKCE and refresh-token support. For this configuration, register exactly `http://localhost:8765/oauth/callback`. Port 8765 is our chosen fixed port, not Gemini's default random port.
+2. Merge the following entry into `mcpServers` in `~/.gemini/settings.json`, replacing the client-ID placeholder. Preserve other settings and servers:
+
+```json
+{
+  "mcpServers": {
+    "expenses": {
+      "httpUrl": "https://open-expense-splitter.loicba.me/api/mcp",
+      "trust": false,
+      "oauth": {
+        "enabled": true,
+        "clientId": "<GEMINI_CLI_CLIENT_ID>",
+        "redirectUri": "http://localhost:8765/oauth/callback",
+        "scopes": ["openid", "profile", "email", "offline_access", "expenses:read", "expenses:write"],
+        "audiences": ["https://open-expense-splitter.loicba.me/api/mcp"]
+      }
+    }
+  }
+}
+```
+
+3. Run `gemini` on a local computer with a browser. At its interactive prompt, run `/mcp auth expenses` and complete Auth0 sign-in and consent.
+4. Run `/mcp` to inspect the server, then ask Gemini to use `get_profile` and `list_groups`. `/mcp auth expenses` also reauthenticates the connection when needed.
+
+Do not add `clientSecret` or a bearer header. `offline_access` and the API's **Allow Offline Access** setting are required for Auth0 refresh tokens; the CLI refreshes available tokens automatically. Sources: [MCP/OAuth configuration](https://geminicli.com/docs/tools/mcp-server/), [settings locations](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md).
+
+#### Gemini web and mobile
+
+1. On a computer, open [Gemini](https://gemini.google.com), then **Settings > Connected Apps**. If absent, look under **Personal Intelligence > Connected Apps**.
+2. Under **Custom apps**, enter the MCP URL in **Add a custom app link to get started**, or click **Add a custom app**.
+3. Expand **Advanced features > Show more** to configure pre-registered credentials. Google's developer guide calls these **Client ID** and **Client Secret**; use the Gemini-specific application, not the OBO application.
+4. Obtain the **full exact callback** from the connection/authorization flow before registering it in Auth0. Google's developer examples use `oauth-redirect.googleusercontent.com/r/*` or `/a/*`, but those patterns are **not** valid exact Auth0 callbacks. If the UI does not expose the necessary callback or credentials, defer this client rather than inventing values.
+5. Click **Next** and complete authorization. In a prompt, type **@** and select the custom app. A web-created connection can also be used on mobile; explicitly approve write actions.
+
+Requires a personal US Google account, age 18+, English, and Gemini History enabled; work/school accounts are not currently eligible. Google's developer OAuth guide additionally requires `registration_endpoint` in authorization-server discovery. The wizard defers Gemini web when that field is absent; it does not enable public dynamic registration automatically. Gemini CLI does not have this additional requirement. Verify the actual web flow before claiming compatibility. Under **More details**, use **Disconnect** before reauthorization or **Remove app** to remove it. Sources: [Gemini eligibility and UI](https://support.google.com/gemini/answer/17209137?hl=en), [Google OAuth requirements](https://developers.google.com/connected-apps/mcp/oauth).
+
+#### GitHub Copilot: VS Code, CLI and desktop
+
+1. In VS Code, choose the **Copilot** session target. Run **Chat: Open Customizations > MCP Servers**, then under **User**, choose **Add Server (+) > HTTP**.
+2. Enter the MCP URL, server ID **expenses**, then **Global > Copilot Global**. Review the trust prompt.
+3. For the VS Code **connected-editor OAuth** path, register both `http://127.0.0.1:33418` and `https://vscode.dev/redirect` in the public Auth0 Native application's callbacks. These are documented VS Code callbacks, **not** verified standalone CLI/app callbacks.
+4. Merge this native Copilot entry into `~/.copilot/mcp-config.json`, replacing the public client-ID placeholder. Preserve existing servers; do not use the deprecated `.vscode/mcp.json` nested `oauth` format for this native destination:
+
+```json
+{
+  "mcpServers": {
+    "expenses": {
+      "type": "http",
+      "url": "https://open-expense-splitter.loicba.me/api/mcp",
+      "tools": ["*"],
+      "oauthClientId": "<COPILOT_CLIENT_ID>",
+      "oauthScopes": ["openid", "profile", "email", "offline_access", "expenses:read", "expenses:write"],
+      "oauthPublicClient": true
+    }
+  }
+}
+```
+
+5. In VS Code, complete the authentication prompt or use **Authenticate** in the server's session actions if offered. Verify a real tool call.
+6. In Copilot CLI, run `copilot`, open `/mcp`, and select **expenses**. In the desktop app, use **Customize > MCP > add a custom server**, or the automatically available CLI-configured entry; manage sign-in under **Customize > Installed** when offered.
+
+The native CLI/app setup docs do **not** publish a fixed MCP OAuth callback or a universal authentication command. Before authorizing those standalone surfaces, obtain and register their actual `redirect_uri`; do not assume Auth0 accepts arbitrary loopback ports or that VS Code's callbacks apply. Keep standalone support pending if callback registration cannot be made reliable. Shared configuration is not proof that each surface has authenticated successfully.
+
+Sources: [VS Code setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [native config schema](https://code.visualstudio.com/docs/agents/reference/mcp-configuration.md), [connected-editor OAuth callbacks](https://code.visualstudio.com/api/extension-guides/ai/mcp.md), [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers), [desktop customization](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app).
+
+**Unsupported surfaces:** GitHub Copilot cloud agent and code review do [not support repository-configured remote OAuth MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers). There is no API-token workaround. Microsoft 365 Copilot, Copilot Studio and consumer Microsoft Copilot are different products and are not configured by these GitHub Copilot steps.
+
+For each connection, verify Auth0 sign-in and consent, `get_profile`, `list_groups`, a disposable approved read/write operation, and token refresh. Client token-endpoint authentication details and refresh-scope requests vary; the cited platform docs do not establish universal `client_secret_post`/`client_secret_basic` behavior. Local server protocol/OBO tests are not certification of every client.
 
 ### Tool behavior
 
