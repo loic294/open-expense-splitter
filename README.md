@@ -9,6 +9,7 @@ A full-stack application for tracking and splitting spending across groups. Buil
 - 🔐 **User Authentication** - Secure login via Auth0
 - 💾 **Persistent Data** - SQLite database with automatic persistence
 - 📊 **Spending Tracking** - Track individual and batch spending
+- **Report insights** - Switch above the group summary to four interactive expense pie charts: payer, each member's split share, category, and tags. Click slices or select checkboxes to filter all charts (any selected option within a chart, combined across charts); clear filters to reset. Split-share selections include whole expenses involving those members. Multi-tag expenses contribute equally to each tag, and reimbursements are excluded. Reports use the group's display currency and wait for exchange rates rather than mixing currencies.
 - 🔒 **Data Privacy** - Users can only view their own data
 - 📱 **Responsive UI** - Hamburger navigation and editable expense cards on mobile; tables on desktop. Cards show name, amount/split, and date/currency, with other settings collapsed by default.
 - 📥 **CSV Import** - Map columns and preview transactions before importing. Quote tags containing commas: `"Paris, Amsterdam", London` imports as two tags, `Paris, Amsterdam` and `London`. Inside a CSV cell, escape those quotes using CSV's doubled-quote format.

@@ -7,19 +7,26 @@ declare global {
   }
 }
 
-async function seedOfflineAccount(page: Page) {
-  await page.evaluate(async () => {
+async function seedOfflineAccount(page: Page, insights = false, currency = "USD") {
+  await page.evaluate(async ({ insights, currency }) => {
     localStorage.setItem("expense-splitter:offline-session", JSON.stringify({ sub: "pwa-test", name: "Test user" }));
     const profile = { id: "user_pwa-test", name: "Test user", email: "test@example.test", picture: "" };
     const group = { id: "trip", name: "Offline trip", emoji: "T", owner_id: profile.id, description: null, canEdit: true, members: [{ ...profile, is_temporary: 0 }] };
     const spending = { id: "train", batch_id: "trip", name: "Train", description: "Train", details: "Tickets", amount: 12.5, currency: "USD", date: "2026-11-28", category: "Travel", tags: "Trip", paid_by_id: profile.id, split_type: "equal", split_data: JSON.stringify({ includedMemberIds: [profile.id], values: {} }) };
+    if (insights) group.members.push({ id: "blair", name: "Blair", email: "blair@example.test", picture: "", is_temporary: 0 });
+    const spendings = insights ? [
+      spending,
+      { ...spending, id: "dinner", name: "Dinner", amount: 40, category: "Food", tags: "Trip, Dining", paid_by_id: "blair", split_data: JSON.stringify({ includedMemberIds: [profile.id, "blair"], values: {} }) },
+      { ...spending, id: "taxi", name: "Taxi", amount: 10, tags: "", paid_by_id: "blair" },
+      { ...spending, id: "reimbursement", name: "Reimbursement", amount: -5 },
+    ] : [spending];
     const data = {
       snapshot: {
-        resources: { profile, "group:trip": { id: group.id, name: group.name, emoji: group.emoji, owner_id: group.owner_id, description: null }, "spending:train": spending, "currency:trip": null, "columns:trip": null, mapping: null },
+        resources: { profile, "group:trip": { id: group.id, name: group.name, emoji: group.emoji, owner_id: group.owner_id, description: null }, ...Object.fromEntries(spendings.map((expense) => [`spending:${expense.id}`, expense])), "currency:trip": null, "columns:trip": null, mapping: null },
         cache: {
           "/api/me": profile, "/api/groups": { batches: [group], total: 1 },
-          "/api/spendings?batchId=trip": { spendings: [{ ...spending, transaction_date: spending.date, split_data: JSON.parse(spending.split_data) }] },
-          "/api/groups/trip/currency-preference": { currency: "USD", supportedCurrencies: ["USD", "CAD"] },
+          "/api/spendings?batchId=trip": { spendings: spendings.map((expense) => ({ ...expense, transaction_date: expense.date, split_data: JSON.parse(expense.split_data) })) },
+          "/api/groups/trip/currency-preference": { currency, supportedCurrencies: ["USD", "CAD"] },
           "/api/groups/trip/column-visibility": { visibleColumns: ["name", "amount", "currency", "date", "paid_by", "split"] },
           "/api/batches/trip/emojis": { category: {}, tag: {} }, "/api/spendings/import-mapping": { mapping: {} },
         },
@@ -39,8 +46,77 @@ async function seedOfflineAccount(page: Page) {
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  });
+  }, { insights, currency });
 }
+
+test("report tabs and pie filters combine and reset on desktop and mobile", async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page, true);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("/groups/trip");
+  const summary = page.getByRole("tab", { name: "Group summary", exact: true });
+  const insights = page.getByRole("tab", { name: "Report insights", exact: true });
+  await expect(summary).toHaveAttribute("aria-selected", "true");
+  await summary.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(insights).toBeFocused();
+  const report = page.getByRole("region", { name: "Report insights", exact: true });
+  await expect(report.getByText("3 of 3 expenses")).toBeVisible();
+  await expect(report.getByText("Total: USD $62.50", { exact: true })).toBeVisible();
+  await expect(report.locator("svg")).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "Group summary", exact: true })).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("report-insights.png"), fullPage: true });
+
+  await report.getByRole("checkbox", { name: "Category: Travel", exact: true }).check();
+  await expect(report.getByText("2 of 3 expenses")).toBeVisible();
+  await expect(report.getByText("Total: USD $22.50", { exact: true })).toBeVisible();
+  await report.getByRole("checkbox", { name: "Tags: Trip", exact: true }).check();
+  await expect(report.getByText("Total: USD $12.50", { exact: true })).toBeVisible();
+  await report.getByRole("checkbox", { name: "Paid by: Blair", exact: true }).check();
+  await expect(report.getByText("0 of 3 expenses")).toBeVisible();
+  await expect(report.getByText("No matching expenses")).toHaveCount(4);
+  await report.getByRole("button", { name: "Clear filters" }).click();
+  await expect(report.getByText("Total: USD $62.50", { exact: true })).toBeVisible();
+
+  const foodSlice = report.getByRole("button", { name: /^Food:/ });
+  await foodSlice.focus();
+  await page.keyboard.press("Enter");
+  await expect(report.getByRole("checkbox", { name: "Category: Food", exact: true })).toBeChecked();
+  await expect(report.getByText("Total: USD $40.00", { exact: true })).toBeVisible();
+  await summary.click();
+  await expect(report).toBeHidden();
+  await insights.click();
+  await expect(report.getByText("Total: USD $40.00", { exact: true })).toBeVisible();
+  await report.getByRole("button", { name: "Clear filters" }).click();
+  await expect(report.getByRole("button", { name: "Clear filters" })).toBeDisabled();
+  await expect(report.getByRole("checkbox", { name: "Category: Food", exact: true })).not.toBeChecked();
+  const amount = page.getByRole("spinbutton", { name: "Amount", exact: true }).filter({ visible: true }).first();
+  await amount.fill("24");
+  await amount.blur();
+  await expect(report.getByText("Total: USD $74.00", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("report-insights-dark.png"), fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test("reports show a recoverable error instead of mixing currencies when offline rates are missing", async ({ page }) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page, true, "CAD");
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("/groups/trip");
+  await page.getByRole("tab", { name: "Report insights", exact: true }).click();
+  const report = page.getByRole("region", { name: "Report insights", exact: true });
+  await expect(report.getByRole("alert")).toContainText("Could not convert all expenses");
+  await expect(report.locator("svg")).toHaveCount(0);
+  await expect(report.getByText(/^Total:/)).toHaveCount(0);
+  await report.getByRole("button", { name: "Retry currency loading" }).click();
+  await expect(report.getByRole("alert")).toContainText("Could not convert all expenses");
+});
 
 test("installed app renders and persists edits after a real offline reload", async ({ page, context }, testInfo) => {
   const errors: string[] = [];

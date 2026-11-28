@@ -71,6 +71,7 @@ export default function GroupDashboardPage() {
         </div>
       )}
       <GroupSummaryCard
+        key={group.id}
         group={group}
         transactions={transactions}
         onReimbursementRecorded={(transaction) => {

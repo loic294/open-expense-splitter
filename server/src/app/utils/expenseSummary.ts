@@ -8,7 +8,7 @@ type SummaryTransaction = {
 type MemberBalance = { memberId: string; paid: number; owed: number; net: number };
 const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 
-function splitWeights(transaction: SummaryTransaction, includedMemberIds: string[]): Record<string, number> {
+export function splitWeights(transaction: SummaryTransaction, includedMemberIds: string[]): Record<string, number> {
   const weights: Record<string, number> = {};
   if (transaction.splitType === "equal") {
     includedMemberIds.forEach((id) => { weights[id] = 1; });

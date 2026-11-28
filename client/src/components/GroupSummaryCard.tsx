@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApiCall } from "../api";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
+import ReportInsightsCard from "./ReportInsightsCard";
 import type { Group, GroupMember, Transaction } from "../types";
 import {
   buildGroupExpenseSummary,
@@ -51,12 +52,16 @@ export default function GroupSummaryCard({
 }: Props) {
   const apiCall = useApiCall();
   const navbarTarget = useNavbarActionsTarget();
+  const [activeTab, setActiveTab] = useState("summary");
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
+  const [exchangeRateError, setExchangeRateError] = useState<string | null>(null);
+  const [currencyRetry, setCurrencyRetry] = useState(0);
   const [displayCurrency, setDisplayCurrency] = useState("USD");
   const [supportedCurrencies, setSupportedCurrencies] = useState<string[]>([
     ...SUPPORTED_CURRENCIES,
   ]);
   const [loadingCurrencyPreference, setLoadingCurrencyPreference] =
-    useState(false);
+    useState(true);
   const [savingCurrencyPreference, setSavingCurrencyPreference] =
     useState(false);
   const [resolvingRates, setResolvingRates] = useState(false);
@@ -70,6 +75,7 @@ export default function GroupSummaryCard({
     const load = async () => {
       try {
         setLoadingCurrencyPreference(true);
+        setCurrencyError(null);
         const response = await apiCall(
           `/api/groups/${group.id}/currency-preference`,
         );
@@ -79,6 +85,7 @@ export default function GroupSummaryCard({
         if (next.length > 0) setSupportedCurrencies(next);
       } catch (error) {
         console.error("Failed to fetch currency preference:", error);
+        if (!cancelled) setCurrencyError("Could not load the group display currency. Retry to view the report.");
       } finally {
         if (!cancelled) setLoadingCurrencyPreference(false);
       }
@@ -87,11 +94,11 @@ export default function GroupSummaryCard({
     return () => {
       cancelled = true;
     };
-  }, [group.id, apiCall]);
+  }, [group.id, apiCall, currencyRetry]);
 
   // Resolve missing exchange rates
   useEffect(() => {
-    if (transactions.length === 0) return;
+    if (transactions.length === 0 || loadingCurrencyPreference) return;
     const missingByBase = new Map<string, Set<string>>();
     transactions.forEach((t) => {
       const src = normalizeCurrency(t.currency);
@@ -109,6 +116,7 @@ export default function GroupSummaryCard({
     const resolve = async () => {
       try {
         setResolvingRates(true);
+        setExchangeRateError(null);
         const responses = await Promise.all(
           Array.from(missingByBase.entries()).map(([base, dates]) =>
             apiCall("/api/exchange-rates/resolve", {
@@ -138,11 +146,19 @@ export default function GroupSummaryCard({
             }
           });
         });
+        missingByBase.forEach((dates, base) => {
+          dates.forEach((date) => {
+            if (!nextRates[exchangeRateCacheKey(date, base, displayCurrency)]) {
+              throw new Error("Exchange-rate response is missing a requested conversion.");
+            }
+          });
+        });
         if (Object.keys(nextRates).length > 0) {
           setExchangeRateCache((prev) => ({ ...prev, ...nextRates }));
         }
       } catch (error) {
         console.error("Failed to resolve exchange rates:", error);
+        if (!cancelled) setExchangeRateError("Could not convert all expenses to the display currency. Retry to view the report.");
       } finally {
         if (!cancelled) setResolvingRates(false);
       }
@@ -151,7 +167,7 @@ export default function GroupSummaryCard({
     return () => {
       cancelled = true;
     };
-  }, [group.id, transactions, displayCurrency, exchangeRateCache, apiCall]);
+  }, [group.id, transactions, displayCurrency, exchangeRateCache, apiCall, loadingCurrencyPreference, currencyRetry]);
 
   const displayAmounts = useMemo(() => {
     const out: Record<string, number> = {};
@@ -173,6 +189,19 @@ export default function GroupSummaryCard({
     return out;
   }, [transactions, displayCurrency, exchangeRateCache]);
 
+  const reportAmounts = useMemo(() => Object.fromEntries(
+    transactions.flatMap((transaction) => {
+      const source = normalizeCurrency(transaction.currency);
+      if (source === displayCurrency) return [[transaction.id, transaction.amount]];
+      const rate = exchangeRateCache[exchangeRateCacheKey(
+        getDateInputValue(transaction.transactionDate), source, displayCurrency,
+      )];
+      return Number.isFinite(rate) && rate > 0 ? [[transaction.id, transaction.amount * rate]] : [];
+    }),
+  ), [transactions, displayCurrency, exchangeRateCache]);
+  const reportPending = loadingCurrencyPreference || savingCurrencyPreference ||
+    transactions.some((transaction) => transaction.amount > 0 && reportAmounts[transaction.id] === undefined);
+
   const summary = useMemo(
     () =>
       buildGroupExpenseSummary(
@@ -192,6 +221,7 @@ export default function GroupSummaryCard({
     const currency = normalizeCurrency(next);
     setDisplayCurrency(currency);
     try {
+      setCurrencyError(null);
       setSavingCurrencyPreference(true);
       const response = await apiCall(
         `/api/batches/${group.id}/currency-preference`,
@@ -204,6 +234,7 @@ export default function GroupSummaryCard({
       if (supported.length > 0) setSupportedCurrencies(supported);
     } catch (error) {
       console.error("Failed to update currency preference:", error);
+      setCurrencyError("Could not save the display currency. Retry currency loading to restore the saved preference.");
     } finally {
       setSavingCurrencyPreference(false);
     }
@@ -287,6 +318,49 @@ export default function GroupSummaryCard({
           </div>,
           navbarTarget,
         )}
+      <div role="tablist" aria-label="Group overview" className="tabs tabs-border">
+        {[
+          { id: "summary", label: "Group summary" },
+          { id: "insights", label: "Report insights" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`group-${tab.id}-tab`}
+            aria-controls={`group-${tab.id}-panel`}
+            aria-selected={activeTab === tab.id}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            className={`tab min-h-11 ${activeTab === tab.id ? "tab-active" : ""}`}
+            onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(event) => {
+              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                event.preventDefault();
+                const next = event.key === "Home" ? "summary"
+                  : event.key === "End" ? "insights"
+                  : activeTab === "summary" ? "insights" : "summary";
+                setActiveTab(next);
+                document.getElementById(`group-${next}-tab`)?.focus();
+              }
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="group-insights-panel" aria-labelledby="group-insights-tab" hidden={activeTab !== "insights"}>
+        <ReportInsightsCard
+          key={group.id}
+          group={group}
+          transactions={transactions}
+          displayAmounts={reportAmounts}
+          currency={displayCurrency}
+          pending={reportPending}
+          error={currencyError || (reportPending ? exchangeRateError : null)}
+          onRetry={() => setCurrencyRetry((previous) => previous + 1)}
+        />
+      </div>
+      <div role="tabpanel" id="group-summary-panel" aria-labelledby="group-summary-tab" hidden={activeTab !== "summary"}>
       <section
         aria-labelledby="group-summary-heading"
         className="card card-border rounded-md bg-base-100 w-full shadow-sm"
@@ -395,6 +469,7 @@ export default function GroupSummaryCard({
           </div>
         </div>
       </section>
+      </div>
     </>
   );
 }
