@@ -186,6 +186,15 @@ export default function MobileTransactionCard({
               Add new tag
             </button>
           </div>
+          <div className="flex justify-end border-t border-base-300 pt-2">
+            <button
+              type="button"
+              className="btn btn-ghost min-h-11 text-error"
+              onClick={onDelete}
+            >
+              Delete
+            </button>
+          </div>
         </div>
       </details>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-300 pt-2">
@@ -201,13 +210,6 @@ export default function MobileTransactionCard({
         <span className="text-xs text-base-content/70" aria-live="polite">
           {saving ? "Saving…" : "Saved"}
         </span>
-        <button
-          type="button"
-          className="btn btn-ghost min-h-11 text-error"
-          onClick={onDelete}
-        >
-          Delete
-        </button>
       </div>
     </article>
   );
