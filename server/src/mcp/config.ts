@@ -29,8 +29,8 @@ export function readMcpConfig(env: McpEnvironment): McpConfig | undefined {
   const serverUrl = new URL(env.MCP_SERVER_URL);
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(serverUrl.hostname);
   if ((serverUrl.protocol !== "https:" && !(local && serverUrl.protocol === "http:")) ||
-      serverUrl.pathname !== "/mcp" || serverUrl.search || serverUrl.hash || serverUrl.username || serverUrl.password) {
-    throw new Error("MCP_SERVER_URL must be an HTTPS URL ending in /mcp (HTTP is allowed on loopback for development)");
+      !["/mcp", "/api/mcp"].includes(serverUrl.pathname) || serverUrl.search || serverUrl.hash || serverUrl.username || serverUrl.password) {
+    throw new Error("MCP_SERVER_URL must use exactly /mcp or /api/mcp on an HTTPS URL (HTTP is allowed on loopback for development)");
   }
   if (env.AUTH0_API_AUDIENCE === serverUrl.href) {
     throw new Error("AUTH0_API_AUDIENCE must differ from the MCP resource audience");

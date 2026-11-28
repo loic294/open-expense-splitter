@@ -20,7 +20,8 @@ export function createMcpRouter(
 ) {
   const router = new Hono<HonoCtx>();
   const resourceUrl = new URL(config.serverUrl);
-  const metadataPath = "/.well-known/oauth-protected-resource/mcp";
+  const mcpPath = resourceUrl.pathname;
+  const metadataPath = `/.well-known/oauth-protected-resource${mcpPath}`;
   const metadataUrl = new URL(metadataPath, resourceUrl).href;
   const challenge = (scope: string, error?: string) =>
     `Bearer resource_metadata="${metadataUrl}", scope="${scope}"${error ? `, error="${error}"` : ""}`;
@@ -37,13 +38,13 @@ export function createMcpRouter(
     allowHeaders: ["Authorization", "Content-Type", "MCP-Protocol-Version", "Mcp-Session-Id", "Last-Event-ID", "X-Request-ID"],
     exposeHeaders: ["WWW-Authenticate", "MCP-Protocol-Version", "X-Request-ID"],
   });
-  router.use("/mcp", mcpCors);
+  router.use(mcpPath, mcpCors);
   router.use(metadataPath, mcpCors);
   router.use("/.well-known/oauth-protected-resource", mcpCors);
   router.get(metadataPath, (c) => c.json(metadata));
   router.get("/.well-known/oauth-protected-resource", (c) => c.json(metadata));
-  router.use("/mcp", bodyLimit({ maxSize: 65536 }));
-  router.all("/mcp", async (c) => {
+  router.use(mcpPath, bodyLimit({ maxSize: 65536 }));
+  router.all(mcpPath, async (c) => {
     const requestId = c.get("requestId") || crypto.randomUUID();
     c.header("X-Request-ID", requestId);
     const origin = c.req.header("Origin");

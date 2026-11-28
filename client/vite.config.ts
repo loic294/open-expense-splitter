@@ -31,7 +31,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico,woff2}"],
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [
+          /^\/api(?:\/|$)/,
+          /^\/\.well-known\/oauth-protected-resource(?:\/|$)/,
+        ],
         cleanupOutdatedCaches: true,
       },
       manifest: {

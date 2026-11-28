@@ -16,7 +16,7 @@ on:
 #   AUTH0_CLIENT_ID       — Auth0 SPA client ID
 #   PUBLIC_FRONTEND_URL   — public Pages URL, can be .pages.dev or your custom domain, e.g. https://open-expense-splitter.pages.dev
 #   APP_BASE_URL          — canonical frontend URL (MUST be your official domain, not .pages.dev!), e.g. https://open-expense-splitter.loicba.me
-#   CF_WORKER_URL         — URL of the deployed Worker, e.g. https://open-expense-splitter-api.<subdomain>.workers.dev
+#   Frontend API requests use same-origin /api/* through the BACKEND_API service binding.
 # Optional MCP variables (configure Auth0 first; MCP_SERVER_URL enables the endpoint):
 #   MCP_SERVER_URL, AUTH0_API_AUDIENCE, MCP_AUTH0_CLIENT_ID, MCP_ALLOWED_ORIGINS
 # Optional MCP secret (required when enabled):
@@ -175,18 +175,6 @@ jobs:
         working-directory: client
         run: npm install
 
-      - name: Inject backend URL into frontend Wrangler config
-        working-directory: client
-        env:
-          CF_WORKER_URL: ${{ vars.CF_WORKER_URL }}
-        run: |
-          if [ -z "$CF_WORKER_URL" ]; then
-            echo "Error: Missing GitHub variable CF_WORKER_URL"
-            echo "Set it in Settings -> Secrets and variables -> Actions -> Variables"
-            exit 1
-          fi
-          sed -i.bak "s|REPLACE_WITH_CF_WORKER_URL|$CF_WORKER_URL|g" wrangler.toml
-
       - name: Inject Pages URL into static headers
         working-directory: client
         env:
@@ -203,11 +191,6 @@ jobs:
       - name: Validate frontend Wrangler config
         working-directory: client
         run: |
-          if grep -q 'REPLACE_WITH_CF_WORKER_URL' wrangler.toml; then
-            echo "Error: client/wrangler.toml still contains REPLACE_WITH_CF_WORKER_URL"
-            echo "Set GitHub variable CF_WORKER_URL"
-            exit 1
-          fi
           if grep -q 'REPLACE_WITH_CF_PAGES_URL' public/_headers; then
             echo "Error: client/public/_headers still contains REPLACE_WITH_CF_PAGES_URL"
             exit 1
@@ -217,7 +200,7 @@ jobs:
         working-directory: client
         run: npm run build
         env:
-          VITE_API_URL: ${{ vars.CF_WORKER_URL }}
+          VITE_API_URL: ""
           VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
           VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
           VITE_LOGIN_VARIANT: home

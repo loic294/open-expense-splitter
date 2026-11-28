@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "include": [
+    "/api",
+    "/api/*",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/*"
+  ],
+  "exclude": []
+}

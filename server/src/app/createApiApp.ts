@@ -31,6 +31,7 @@ export function createApiApp(options: ApiAppOptions) {
   const frontendBaseUrl = getFrontendBaseUrl().replace(/\/$/, "");
   const deps = { db, frontendBaseUrl };
   const app = new Hono<HonoCtx>();
+  const mcpPath = options.mcp ? new URL(options.mcp.serverUrl).pathname : undefined;
 
   const apiCors = cors({
       origin: getAllowedCorsOrigins(),
@@ -39,7 +40,7 @@ export function createApiApp(options: ApiAppOptions) {
       credentials: true,
     });
   app.use("*", (c, next) => {
-    if (options.mcp && (c.req.path === "/mcp" || c.req.path.startsWith("/.well-known/oauth-protected-resource"))) return next();
+    if (options.mcp && (c.req.path === mcpPath || c.req.path.startsWith("/.well-known/oauth-protected-resource"))) return next();
     return apiCors(c, next);
   });
 

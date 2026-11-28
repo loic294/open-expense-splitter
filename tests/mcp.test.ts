@@ -13,8 +13,9 @@ import { readMcpConfig } from "../server/src/mcp/config";
 import { balancesByCurrency } from "../server/src/app/utils/balances";
 import { buildGroupExpenseSummary, normalizeTransaction } from "../client/src/utils/spending";
 import type { Spending } from "../server/src/app/db/spendings";
+import { onRequest as pagesRequest } from "../client/functions/_middleware";
 
-async function fixture() {
+async function fixture(serverUrl = "https://expenses.test/mcp") {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   for (const name of readdirSync(new URL("../server/migrations/", import.meta.url)).sort()) {
@@ -39,8 +40,8 @@ async function fixture() {
   const issuer = `https://tenant-${crypto.randomUUID()}.test/`;
   const config = readMcpConfig({
     AUTH0_DOMAIN: new URL(issuer).host,
-    AUTH0_API_AUDIENCE: "https://expenses.test/api",
-    MCP_SERVER_URL: "https://expenses.test/mcp",
+    AUTH0_API_AUDIENCE: new URL("/api", serverUrl).href,
+    MCP_SERVER_URL: serverUrl,
     MCP_AUTH0_CLIENT_ID: "mcp-client",
     MCP_AUTH0_CLIENT_SECRET: "test-only-secret",
     MCP_ALLOWED_ORIGINS: "https://chatgpt.com",
@@ -298,7 +299,7 @@ test("server balances match existing split and reimbursement rules", () => {
 });
 
 test("app composition serves public OAuth discovery and keeps MCP and SPA CORS/auth separate", async () => {
-  const f = await fixture();
+  const f = await fixture("https://expenses.test/api/mcp");
   try {
     let webVerifications = 0;
     const app = createApiApp({
@@ -311,7 +312,7 @@ test("app composition serves public OAuth discovery and keeps MCP and SPA CORS/a
       getFrontendBaseUrl: () => "https://app.test",
       appName: "test", healthMessage: "test", runtime: "test", mcp: f.config,
     });
-    assert.equal((await app.request("https://expenses.test/.well-known/oauth-protected-resource/mcp")).status, 200);
+    assert.equal((await app.request("https://expenses.test/.well-known/oauth-protected-resource/api/mcp")).status, 200);
     const unauthenticated = await app.request(f.config.serverUrl);
     assert.equal(unauthenticated.status, 401);
     assert.equal(webVerifications, 0);
@@ -325,5 +326,34 @@ test("app composition serves public OAuth discovery and keeps MCP and SPA CORS/a
     assert.equal(mcp.status, 401);
     assert.equal(mcp.headers.get("Access-Control-Allow-Origin"), "https://chatgpt.com");
     assert.match(mcp.headers.get("Access-Control-Expose-Headers")!, /WWW-Authenticate/);
+  } finally { f.db.close(); }
+});
+
+test("same-origin Pages service binding preserves MCP discovery, token verification and OBO calls", async () => {
+  const f = await fixture("https://open-expense-splitter.loicba.me/api/mcp");
+  try {
+    const forward = (request: Request) => pagesRequest({
+      request, env: { BACKEND_API: { fetch: (incoming) => Promise.resolve(f.app.fetch(incoming)) } },
+      next: async () => { throw new Error("MCP must not return the frontend"); },
+    });
+    const unauthenticated = await forward(new Request(f.config.serverUrl));
+    assert.equal(unauthenticated.status, 401);
+    const metadataUrl = unauthenticated.headers.get("WWW-Authenticate")!.match(/resource_metadata="([^"]+)"/)![1];
+    assert.equal(metadataUrl, "https://open-expense-splitter.loicba.me/.well-known/oauth-protected-resource/api/mcp");
+    const metadata = await forward(new Request(metadataUrl));
+    assert.equal((await metadata.json()).resource, f.config.serverUrl);
+    const response = await forward(new Request(f.config.serverUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await f.sign()}`, "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_groups", arguments: {} } }),
+    }));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).result.structuredContent.data.batches[0].id, "trip");
+    assert.equal(f.exchanges[0].get("audience"), f.config.apiAudience);
+    const oversized = await f.request("tools/call", await f.sign(), { name: "list_groups", arguments: { text: "x".repeat(70000) } });
+    assert.equal(oversized.status, 413);
   } finally { f.db.close(); }
 });
