@@ -290,6 +290,11 @@ test("server balances match existing split and reimbursement rules", () => {
   const actual = balancesByCurrency(members.map((member) => member.id), expenses)[0];
   assert.deepEqual(actual.balances, expected.balances);
   assert.equal(actual.totalExpenses, expected.totalExpenses);
+  assert.deepEqual(actual.balances, [
+    { memberId: "alice", paid: 60, owed: 50, net: 10 },
+    { memberId: "bob", paid: 50, owed: 60, net: -10 },
+  ]);
+  assert.deepEqual(actual.settlements, [{ fromMemberId: "bob", toMemberId: "alice", amount: 10 }]);
 });
 
 test("app composition serves public OAuth discovery and keeps MCP and SPA CORS/auth separate", async () => {

@@ -86,7 +86,7 @@ Server interoperability is covered by local protocol/OBO tests, not a certificat
 
 Group updates change only name, emoji and description; memberships and invitations are preserved. Creation can include known contacts or temporary members but does not issue invitations. Expense updates preserve omitted fields and cannot move an expense into another group. Payer and split IDs must belong to the group; weighted splits must sum correctly. Write annotations tell clients these operations mutate data; client confirmations are not a server-enforced approval mechanism.
 
-`list_expenses` supports `limit` (1-200) and `offset`; follow `nextOffset` until null. `get_balances` includes **all** group expenses and keeps original currencies separate, without conversion or a misleading mixed-currency total. Positive member net means money is owed to that member. No delete tools, profile edits, membership updates, invitations, or import/export tools are exposed.
+`list_expenses` supports `limit` (1-200) and `offset`; follow `nextOffset` until null. `get_balances` includes **all** group expenses and keeps original currencies separate, without conversion or a misleading mixed-currency total. It shares split, reimbursement and settlement calculations with the web app. Positive member net means money is owed to that member. No delete tools, profile edits, membership updates, invitations, or import/export tools are exposed.
 
 ## Appearance and analytics
 

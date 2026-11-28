@@ -1,11 +1,10 @@
 import type {
   Group,
-  GroupExpenseSummary,
   GroupMember,
-  MemberBalance,
   SplitData,
   Transaction,
 } from "../types";
+export { buildGroupExpenseSummary } from "../../../server/src/app/utils/expenseSummary";
 
 export const SUPPORTED_CURRENCIES = [
   "USD",
@@ -71,134 +70,6 @@ export function createReimbursementSplitData(
     values: Object.fromEntries(
       memberIds.map((id) => [id, id === payerId ? 100 : 0]),
     ),
-  };
-}
-
-function splitWeights(
-  transaction: Transaction,
-  includedMemberIds: string[],
-): Record<string, number> {
-  const weights: Record<string, number> = {};
-  if (transaction.splitType === "equal") {
-    includedMemberIds.forEach((id) => {
-      weights[id] = 1;
-    });
-    return weights;
-  }
-  includedMemberIds.forEach((id) => {
-    const raw = transaction.splitData.values[id] ?? 0;
-    weights[id] = raw > 0 ? raw : 0;
-  });
-  const total = Object.values(weights).reduce((s, v) => s + v, 0);
-  if (total <= 0)
-    includedMemberIds.forEach((id) => {
-      weights[id] = 1;
-    });
-  return weights;
-}
-
-function getReimbursementRecipientId(
-  transaction: Transaction,
-  memberSet: Set<string>,
-): string | null {
-  if (transaction.amount >= 0) return null;
-  const included = transaction.splitData.includedMemberIds.filter((id) =>
-    memberSet.has(id),
-  );
-  if (included.length !== 2 || !included.includes(transaction.paidById))
-    return null;
-  const recipientId =
-    included.find((id) => id !== transaction.paidById) ?? null;
-  if (!recipientId) return null;
-  const payerW = transaction.splitData.values[transaction.paidById] ?? 0;
-  const recW = transaction.splitData.values[recipientId] ?? 0;
-  return payerW > 0 && recW <= 0 ? recipientId : null;
-}
-
-export function buildGroupExpenseSummary(
-  members: GroupMember[],
-  transactions: Transaction[],
-  toDisplayAmount: (t: Transaction) => number,
-): GroupExpenseSummary {
-  const memberIds = members.map((m) => m.id);
-  const memberSet = new Set(memberIds);
-  const balances = new Map<string, MemberBalance>(
-    memberIds.map((id) => [id, { memberId: id, paid: 0, owed: 0, net: 0 }]),
-  );
-  let totalExpenses = 0;
-
-  transactions.forEach((t) => {
-    const amount = Number(toDisplayAmount(t) || 0);
-    if (amount === 0) return;
-    const reimbRecipient = getReimbursementRecipientId(t, memberSet);
-    if (reimbRecipient) {
-      const transfer = Math.abs(amount);
-      const payer = balances.get(t.paidById);
-      if (payer) payer.paid += transfer;
-      const rec = balances.get(reimbRecipient);
-      if (rec) rec.owed += transfer;
-      return;
-    }
-    if (amount < 0) return;
-    totalExpenses += amount;
-    const payer = balances.get(t.paidById);
-    if (payer) payer.paid += amount;
-    const included = t.splitData.includedMemberIds.filter((id) =>
-      memberSet.has(id),
-    );
-    const split = included.length > 0 ? included : memberIds;
-    if (split.length === 0) return;
-    const weights = splitWeights(t, split);
-    const totalW = Object.values(weights).reduce((s, v) => s + v, 0);
-    const safeW = totalW > 0 ? totalW : split.length;
-    split.forEach((id) => {
-      const w = weights[id] ?? 1;
-      const share = amount * (w / safeW);
-      const b = balances.get(id);
-      if (b) b.owed += share;
-    });
-  });
-
-  const normalizedBalances = Array.from(balances.values()).map((b) => ({
-    ...b,
-    paid: roundCurrency(b.paid),
-    owed: roundCurrency(b.owed),
-    net: roundCurrency(b.paid - b.owed),
-  }));
-
-  const creditors = normalizedBalances
-    .filter((b) => b.net > 0.01)
-    .map((b) => ({ ...b }))
-    .sort((a, z) => z.net - a.net);
-  const debtors = normalizedBalances
-    .filter((b) => b.net < -0.01)
-    .map((b) => ({ ...b, net: Math.abs(b.net) }))
-    .sort((a, z) => z.net - a.net);
-
-  const settlements = [];
-  let ci = 0;
-  let di = 0;
-  while (ci < creditors.length && di < debtors.length) {
-    const creditor = creditors[ci];
-    const debtor = debtors[di];
-    const amount = roundCurrency(Math.min(creditor.net, debtor.net));
-    if (amount > 0.01) {
-      settlements.push({
-        fromMemberId: debtor.memberId,
-        toMemberId: creditor.memberId,
-        amount,
-      });
-    }
-    creditor.net = roundCurrency(creditor.net - amount);
-    debtor.net = roundCurrency(debtor.net - amount);
-    if (creditor.net <= 0.01) ci++;
-    if (debtor.net <= 0.01) di++;
-  }
-
-  return {
-    totalExpenses: roundCurrency(totalExpenses),
-    balances: normalizedBalances,
-    settlements,
   };
 }
 
