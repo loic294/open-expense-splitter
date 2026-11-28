@@ -55,9 +55,8 @@ const expense = {
 test("custom user themes and group themes survive offline reload and replay without membership changes", async () => {
   const f = fixture();
   try {
-    const css = readFileSync(new URL("../client/src/index.css", import.meta.url), "utf8")
-      .match(/@plugin "daisyui\/theme" \{[\s\S]*?\n\}/)![0];
-    assert.equal(parseCustomTheme(css)["--color-primary"], "#FFC700");
+    const css = readFileSync(new URL("./fixtures/daisyui-theme.css", import.meta.url), "utf8");
+    assert.equal(parseCustomTheme(css)["--color-primary"], "oklch(54% 0.245 262.881)");
     const client = f.client();
     await client.refresh();
     f.setConnected(false);

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { BUILTIN_THEMES, DEFAULT_THEME, parseCustomTheme, type ThemeName, type ThemePreferences } from "../../../server/src/app/utils/themes";
+import { BUILTIN_THEMES, DEFAULT_THEME, normalizeCustomTheme, type ThemeName, type ThemePreferences } from "../../../server/src/app/utils/themes";
 import { useAppData } from "../context/AppDataContext";
 import { useThemePreview } from "../context/ThemeContext";
 import type { Group } from "../types";
@@ -30,7 +30,10 @@ export default function ThemeSettingsCard({ group }: { group?: Group }) {
     setMessage("");
     setSaving(true);
     try {
-      if (next.theme === "custom") parseCustomTheme(next.custom_theme);
+      if (next.theme === "custom") {
+        next = { ...next, custom_theme: normalizeCustomTheme(next.custom_theme) };
+        setCss(next.custom_theme);
+      }
       setSelected(next.theme);
       setOverride(!!next.override_group_theme);
       preview(group ? { groupTheme: next.theme } : { profile: next });
@@ -108,14 +111,29 @@ export default function ThemeSettingsCard({ group }: { group?: Group }) {
             <label htmlFor={`${id}-css`} className="text-sm font-medium">Custom DaisyUI theme CSS</label>
             <p id={`${id}-help`} className="text-sm text-base-content/70">
               Paste a theme from the <a className="link" href="https://daisyui.com/theme-generator/" target="_blank" rel="noreferrer">DaisyUI theme generator</a>.
-              Only theme variables are accepted; imports, URLs, and page selectors are not.
+              Pasted exports are cleaned automatically: only supported theme declarations
+              are kept. Imports and page styles are removed; invalid theme values are rejected.
             </p>
             <textarea id={`${id}-css`} aria-describedby={`${id}-help`} className="textarea w-full min-h-48 font-mono text-sm"
-              value={css} maxLength={16000} onChange={(event) => setCss(event.target.value)} spellCheck={false} />
+              value={css} maxLength={16000} onChange={(event) => setCss(event.target.value)} spellCheck={false}
+              onPaste={(event) => {
+                const input = event.currentTarget;
+                const pasted = event.clipboardData.getData("text");
+                const next = css.slice(0, input.selectionStart) + pasted + css.slice(input.selectionEnd);
+                try {
+                  const cleaned = normalizeCustomTheme(next);
+                  event.preventDefault();
+                  setCss(cleaned);
+                  setMessage("Pasted theme cleaned. Only supported declarations were kept. Apply and save to use it.");
+                } catch (error) {
+                  console.error("[theme] Could not clean pasted theme", error);
+                  setMessage(error instanceof Error ? error.message : "Could not clean pasted theme");
+                }
+              }} />
             <button type="button" className="btn btn-sm btn-primary self-start" disabled={saving} onClick={() => {
               try {
-                parseCustomTheme(css);
-                void save({ ...preferences, theme: "custom", custom_theme: css });
+                const cleaned = normalizeCustomTheme(css);
+                void save({ ...preferences, theme: "custom", custom_theme: cleaned });
               } catch (error) {
                 console.error("[theme] Invalid custom theme", error);
                 setMessage(error instanceof Error ? error.message : "Invalid custom theme");

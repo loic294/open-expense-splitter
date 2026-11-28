@@ -31,13 +31,24 @@ const COLORS = [
   "info", "info-content", "success", "success-content",
   "warning", "warning-content", "error", "error-content",
 ];
+const SIZES = ["--radius-selector", "--radius-field", "--radius-box", "--size-selector", "--size-field", "--border"];
+
+function isThemeProperty(key: string) {
+  return COLORS.some((color) => key === `--color-${color}`) ||
+    SIZES.includes(key) || ["--depth", "--noise", "color-scheme"].includes(key);
+}
 
 // Accept the DaisyUI generator's variable block, never executable or page-wide CSS.
-export function parseCustomTheme(css: unknown): Record<string, string> {
+function readCustomTheme(css: unknown, clean: boolean): Record<string, string> {
   if (typeof css !== "string" || !css.trim() || css.length > 16000) {
     throw new Error("Paste a DaisyUI theme (up to 16,000 characters).");
   }
-  const input = css.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+  let input = css.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+  if (clean) {
+    const blocks = [...input.matchAll(/(?:@plugin\s+["']daisyui\/theme["']|:root|\[data-theme=["'][\w-]+["']\])\s*\{[^{}]*\}/g)];
+    if (blocks.length > 1) throw new Error("Paste only one theme at a time.");
+    if (blocks.length === 1) input = blocks[0][0];
+  }
   const block = input.includes("{") ? input.slice(input.indexOf("{") + 1, input.lastIndexOf("}")) : input;
   const wrapper = input.includes("{") ? input.slice(0, input.indexOf("{")).trim() : "";
   if (wrapper && !/^(?:@plugin\s+["']daisyui\/theme["']|:root|\[data-theme=["'][\w-]+["']\])$/.test(wrapper)) {
@@ -50,7 +61,8 @@ export function parseCustomTheme(css: unknown): Record<string, string> {
   for (const declaration of block.split(";").map((part) => part.trim()).filter(Boolean)) {
     const colon = declaration.indexOf(":");
     const key = declaration.slice(0, colon).trim();
-    const value = declaration.slice(colon + 1).trim();
+    let value = declaration.slice(colon + 1).trim();
+    if (clean && !isThemeProperty(key)) continue;
     if (["name", "default", "prefersdark"].includes(key)) {
       if (!/^(?:["'][\w-]+["']|true|false)$/.test(value)) throw new Error(`Invalid ${key}.`);
       continue;
@@ -60,11 +72,12 @@ export function parseCustomTheme(css: unknown): Record<string, string> {
       valid = /^#[0-9a-f]{3}(?:[0-9a-f]{1}|[0-9a-f]{3}|[0-9a-f]{5})?$/i.test(value) ||
         /^(?:oklch|oklab|rgb|rgba|hsl|hsla|lab|lch)\([\d\s.,%+/-]+\)$/i.test(value) ||
         /^(?:transparent|black|white)$/.test(value);
-    } else if (["--radius-selector", "--radius-field", "--radius-box", "--size-selector", "--size-field", "--border"].includes(key)) {
+    } else if (SIZES.includes(key)) {
       valid = /^(?:0|(?:\d+(?:\.\d+)?|\.\d+)(?:rem|px))$/.test(value) && parseFloat(value) <= 100;
     } else if (["--depth", "--noise"].includes(key)) {
       valid = /^[01]$/.test(value);
     } else if (key === "color-scheme") {
+      value = value.replace(/^(["'])(light|dark|light dark)\1$/, "$2");
       valid = /^(?:light|dark|light dark)$/.test(value);
     }
     if (!valid) throw new Error(`Unsupported or invalid theme declaration: ${key || declaration}`);
@@ -74,6 +87,15 @@ export function parseCustomTheme(css: unknown): Record<string, string> {
     throw new Error("Include all 20 DaisyUI color variables from the theme generator.");
   }
   return variables;
+}
+
+export function parseCustomTheme(css: unknown): Record<string, string> {
+  return readCustomTheme(css, false);
+}
+
+export function normalizeCustomTheme(css: unknown): string {
+  return Object.entries(readCustomTheme(css, true))
+    .map(([key, value]) => `${key}: ${value};`).join("\n");
 }
 
 export function validateThemePreferences(body: Record<string, unknown>) {

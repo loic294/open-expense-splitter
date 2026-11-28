@@ -116,16 +116,33 @@ test("installed app renders and persists edits after a real offline reload", asy
   await page.getByRole("button", { name: "Apply and save custom theme" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Use a DaisyUI theme variable block" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "forest");
-  const css = readFileSync("client/src/index.css", "utf8")
-    .match(/@plugin "daisyui\/theme" \{[\s\S]*?\n\}/)![0];
-  await page.getByLabel("Custom DaisyUI theme CSS").fill(css);
+  const css = readFileSync("tests/fixtures/daisyui-theme.css", "utf8");
+  const input = `@import "https://example.test/style.css";\n${css.replace(
+    "--depth: 0;", "--depth: 0;\n  --unsupported: 1;\n  background: red;",
+  )}\nbody { display: none; }`;
+  const editor = page.getByLabel("Custom DaisyUI theme CSS");
+  await editor.evaluate((element, pasted) => {
+    if (!(element instanceof HTMLTextAreaElement)) throw new Error("Expected theme editor");
+    element.focus();
+    element.select();
+    const data = new DataTransfer();
+    data.setData("text/plain", pasted);
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  }, input);
+  await expect(page.getByRole("status").filter({ hasText: "Pasted theme cleaned." })).toBeVisible();
+  const cleaned = await editor.inputValue();
+  expect(cleaned).not.toMatch(/@plugin|@import|name:|default:|prefersdark:|unsupported|background|body/);
+  expect(cleaned).toContain("color-scheme: dark;");
+  expect(cleaned).toContain("--color-primary: oklch(54% 0.245 262.881);");
+  expect(cleaned).toContain("--radius-field: 2rem;");
   await page.getByRole("button", { name: "Apply and save custom theme" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "custom");
   await expect(page.getByRole("status").filter({ hasText: "Theme saved." })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Custom DaisyUI theme CSS")).toHaveValue(css);
+  await expect(editor).toHaveValue(cleaned);
   expect(await page.evaluate(() => window.themeAtFirstFrame)).toBe("custom");
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase())).toBe("#ffc700");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim())).toBe("oklch(54% 0.245 262.881)");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({ path: testInfo.outputPath("custom-theme.png"), fullPage: true, animations: "disabled" });
