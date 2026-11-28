@@ -17,6 +17,10 @@ on:
 #   PUBLIC_FRONTEND_URL   — public Pages URL, can be .pages.dev or your custom domain, e.g. https://open-expense-splitter.pages.dev
 #   APP_BASE_URL          — canonical frontend URL (MUST be your official domain, not .pages.dev!), e.g. https://open-expense-splitter.loicba.me
 #   CF_WORKER_URL         — URL of the deployed Worker, e.g. https://open-expense-splitter-api.<subdomain>.workers.dev
+# Optional MCP variables (configure Auth0 first; MCP_SERVER_URL enables the endpoint):
+#   MCP_SERVER_URL, AUTH0_API_AUDIENCE, MCP_AUTH0_CLIENT_ID, MCP_ALLOWED_ORIGINS
+# Optional MCP secret (required when enabled):
+#   MCP_AUTH0_CLIENT_SECRET
 #
 #   IMPORTANT: APP_BASE_URL should be your official domain because it's used to generate invite links.
 #              Setting it to .pages.dev will break invite links!
@@ -112,6 +116,28 @@ jobs:
             exit 1
           fi
 
+      - name: Configure optional MCP OAuth endpoint
+        env:
+          ACTIONS_VARS_JSON: ${{ toJson(vars) }}
+          MCP_AUTH0_CLIENT_SECRET: ${{ secrets.MCP_AUTH0_CLIENT_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const vars = JSON.parse(process.env.ACTIONS_VARS_JSON || "{}");
+          if (vars.MCP_SERVER_URL) {
+            for (const key of ["MCP_SERVER_URL", "AUTH0_API_AUDIENCE", "MCP_AUTH0_CLIENT_ID"]) {
+              if (!vars[key]) throw new Error(`Missing GitHub variable ${key}`);
+            }
+            if (!process.env.MCP_AUTH0_CLIENT_SECRET) throw new Error("Missing GitHub secret MCP_AUTH0_CLIENT_SECRET");
+            const lines = ["MCP_SERVER_URL", "AUTH0_API_AUDIENCE", "MCP_AUTH0_CLIENT_ID", "MCP_ALLOWED_ORIGINS"]
+              .filter((key) => vars[key])
+              .map((key) => `${key} = ${JSON.stringify(vars[key])}`);
+            const config = readFileSync("wrangler.toml", "utf8");
+            if (!config.includes("[vars]")) throw new Error("Wrangler config is missing its vars table");
+            writeFileSync("wrangler.toml", config.replace("[vars]", `[vars]\n${lines.join("\n")}`));
+          }
+          NODE
+
       - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:
@@ -122,10 +148,13 @@ jobs:
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
+        env:
+          MCP_AUTH0_CLIENT_SECRET: ${{ secrets.MCP_AUTH0_CLIENT_SECRET }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: server
+          secrets: ${{ vars.MCP_SERVER_URL != '' && 'MCP_AUTH0_CLIENT_SECRET' || '' }}
 
   deploy-pages:
     name: Deploy Frontend to Cloudflare Pages

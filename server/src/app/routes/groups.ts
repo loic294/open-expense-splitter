@@ -23,6 +23,8 @@ import {
   getGroupPendingInvites,
   createOrReuseGroupInvites,
 } from "../db/invites";
+import { getSpendingsForBatch, type Spending } from "../db/spendings";
+import { balancesByCurrency } from "../utils/balances";
 
 export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
   const router = new Hono<HonoCtx>();
@@ -90,6 +92,12 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
         userId,
         requestedMemberIds,
       );
+      if (auth.apiScopes !== undefined && requestedMemberIds.some((id) => !memberIds.includes(id))) {
+        return c.json({ error: "memberIds must identify known contacts" }, 400);
+      }
+      if (auth.apiScopes !== undefined && body.inviteEmails?.length) {
+        return c.json({ error: "Delegated group creation cannot send invitations" }, 400);
+      }
       const temporaryMembers = normalizeTemporaryMembers(body.temporaryMembers);
       const inviteEmails = Array.isArray(body.inviteEmails)
         ? body.inviteEmails.filter((v): v is string => typeof v === "string")
@@ -154,17 +162,21 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
       }>();
       const userId = getUserIdFromSub(auth.sub);
       const batchId = c.req.param("id");
-      const name = (body.name || "").trim();
-      if (!name) return c.json({ error: "Group name is required" }, 400);
-      const emoji = (body.emoji || "💸").trim() || "💸";
-
       const existing = await db
-        .prepare("SELECT id, owner_id FROM batches WHERE id = ?")
+        .prepare("SELECT id, owner_id, name, emoji, description FROM batches WHERE id = ?")
         .bind(batchId)
-        .first<{ id: string; owner_id: string }>();
+        .first<{ id: string; owner_id: string; name: string; emoji: string; description: string | null }>();
       if (!existing) return c.json({ error: "Group not found" }, 404);
       if (existing.owner_id !== userId)
         return c.json({ error: "Only the group owner can update it" }, 403);
+      const delegated = auth.apiScopes !== undefined;
+      if (delegated && (body.memberIds !== undefined || body.temporaryMembers !== undefined || body.inviteEmails !== undefined)) {
+        return c.json({ error: "Delegated group updates cannot change memberships or invitations" }, 400);
+      }
+      const name = (body.name ?? (delegated ? existing.name : "")).trim();
+      if (!name) return c.json({ error: "Group name is required" }, 400);
+      const emoji = (body.emoji ?? (delegated ? existing.emoji : "💸")).trim() || "💸";
+      const description = body.description ?? (delegated ? existing.description : null);
 
       const requestedMemberIds = normalizeMemberIds(userId, body.memberIds);
       const memberIds = await filterKnownContactMemberIds(
@@ -177,15 +189,22 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
         ? body.inviteEmails.filter((v): v is string => typeof v === "string")
         : [];
 
-      await db
-        .prepare(
+      if (delegated) {
+        const changes: { column: string; value: unknown }[] = [];
+        if (body.name !== undefined) changes.push({ column: "name", value: name });
+        if (body.emoji !== undefined) changes.push({ column: "emoji", value: emoji });
+        if (body.description !== undefined) changes.push({ column: "description", value: description || null });
+        if (!changes.length) return c.json({ error: "Provide name, emoji or description to update" }, 400);
+        await db.prepare(`UPDATE batches SET ${changes.map((change) => `${change.column} = ?`).join(", ")}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+          .bind(...changes.map((change) => change.value), batchId).run();
+      } else {
+        await db.prepare(
           `UPDATE batches
        SET name = ?, emoji = ?, description = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-        )
-        .bind(name, emoji, body.description || null, batchId)
-        .run();
-      await syncBatchMembers(db, batchId, memberIds, temporaryMembers, userId);
+        ).bind(name, emoji, description || null, batchId).run();
+        await syncBatchMembers(db, batchId, memberIds, temporaryMembers, userId);
+      }
       const generatedInvites = await createOrReuseGroupInvites(
         db,
         batchId,
@@ -201,6 +220,7 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
         .bind(batchId)
         .first();
       const members = await getBatchMembers(db, batchId);
+      if (delegated) return c.json({ ...updated, members, canEdit: true });
       const pendingInvites = await getGroupPendingInvites(
         db,
         batchId,
@@ -226,6 +246,22 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
         },
         isUnauthorizedError(err) ? 401 : 500,
       );
+    }
+  });
+
+  router.get("/api/groups/:id/balances", async (c) => {
+    try {
+      const auth = requireAuth(c);
+      const batchId = c.req.param("id");
+      if (!(await canAccessBatch(db, getUserIdFromSub(auth.sub), batchId))) {
+        return c.json({ error: "Forbidden" }, 403);
+      }
+      const members = await getBatchMembers(db, batchId);
+      const expenses: Spending[] = await getSpendingsForBatch(db, batchId, { limit: -1, offset: 0 });
+      return c.json({ groupId: batchId, members, currencies: balancesByCurrency(members.map((member) => member.id), expenses), expenseCount: expenses.length });
+    } catch (err) {
+      console.error("[GET /api/groups/:id/balances] Error:", err);
+      return c.json({ error: isUnauthorizedError(err) ? "Unauthorized" : "Internal Server Error" }, isUnauthorizedError(err) ? 401 : 500);
     }
   });
 

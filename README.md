@@ -30,6 +30,64 @@ The production build bundles all styles and precaches app assets (no CSS CDN is 
 
 Offline regression tests run with `npm test`. For production service-worker tests, install Chromium with `npx playwright install chromium`, then run `npm run test:pwa` (desktop and mobile, including real offline reloads).
 
+## MCP with OAuth
+
+An optional `/mcp` endpoint exposes nine tools: `get_profile`, `list_contacts`, `list_groups` (including members), `list_expenses`, `get_balances`, `create_group`, `update_group`, `create_expense`, and `update_expense`. It uses the official MCP SDK's stateless Streamable HTTP transport (protocol version 2025-11-25), on both Node and Cloudflare Workers. No separate service or database migration is required.
+
+Users sign in through the **existing Auth0 tenant**, with their existing account. Clients obtain a short-lived access token whose audience is the MCP URL. The server validates that token, then uses **Auth0 On-Behalf-Of (OBO) token exchange** to obtain a token for the expense API, preserving the user's identity. There are no user-managed API keys, personal tokens, or token-passthrough fallbacks. The OBO application's secret stays on the server; do not give it to MCP clients.
+
+### Auth0 setup
+
+Follow [Auth0's OBO setup guide](https://auth0.com/ai/docs/mcp/get-started/call-your-apis-on-users-behalf) in the same tenant used by the web app:
+
+1. Enable **Resource Parameter Compatibility Profile** and **Include Issuer in Authorization Responses** in tenant **Settings > Advanced**. Confirm that these features and OBO are available in your tenant.
+2. Register an Auth0 API for the MCP server. Its identifier must exactly equal `MCP_SERVER_URL`, including `/mcp` and with no trailing slash. Define `expenses:read` and `expenses:write` scopes. Enable user consent and grant the intended users those permissions.
+3. Create the linked OBO application using Auth0's documented `app_type: "resource_server"`, `resource_server_identifier` equal to the MCP URL, and `token_exchange.allow_any_profile_of_type: ["on_behalf_of_token_exchange"]`. Its credentials become `MCP_AUTH0_CLIENT_ID` and `MCP_AUTH0_CLIENT_SECRET`; this is **not** the existing SPA application.
+4. Register the downstream expense API with a **different** identifier (`AUTH0_API_AUDIENCE`) and the same scopes. Grant the linked MCP application **user-delegated** access to those scopes on the downstream API, and authorize the intended users. The MCP server requests only the scope needed for each call. Do not substitute a client-credentials grant: machine subjects are rejected.
+5. Register OAuth applications for the desired clients, with Authorization Code + **PKCE S256**, exact client-supplied redirect URIs, and user-delegated access to the MCP API. These are separate from the linked OBO application's credentials. Native clients should use public clients without a client secret. If refresh tokens are needed, enable the refresh-token grant, API offline access and refresh-token rotation; clients request `offline_access`.
+
+For a small initial deployment, pre-register known clients rather than enabling unrestricted registration. Claude and ChatGPT support configured OAuth client credentials. For clients that require registration discovery, Auth0 supports [CIMD registration](https://auth0.com/docs/get-started/auth0-overview/create-applications/cimd-overview) and DCR, subject to tenant features and policies. CIMD dynamic registration is currently Early Access. Use exact callback URLs from the client's setup screen or official documentation; do not use wildcard redirects or share one client's credentials across unrelated clients.
+
+### Server configuration
+
+Keep the existing `AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` for web login. Add:
+
+| Variable | Purpose |
+| --- | --- |
+| `MCP_SERVER_URL` | Canonical public HTTPS endpoint, e.g. `https://api.example.com/mcp`; unset disables MCP |
+| `AUTH0_API_AUDIENCE` | Downstream Auth0 API identifier, e.g. `https://api.example.com/api` |
+| `MCP_AUTH0_CLIENT_ID` | Linked resource-server application's client ID |
+| `MCP_AUTH0_CLIENT_SECRET` | Linked application's confidential OBO credential |
+| `MCP_ALLOWED_ORIGINS` | Optional comma-separated exact browser origins; an unlisted `Origin` is rejected |
+
+Node/Docker: set these in the server environment (root `.env` for Compose). The development server does not load `.env` itself; supply variables to the process. HTTP is accepted only on loopback for development. Cloud-hosted clients cannot reach your localhost.
+
+Cloudflare: set the four non-secret variables above in Wrangler's `[vars]` and upload `MCP_AUTH0_CLIENT_SECRET` with `wrangler secret put`. With GitHub Actions, use repository **variables** for non-secrets and the repository **secret** `MCP_AUTH0_CLIENT_SECRET`; `deploy-cloudflare.yml` injects them when `MCP_SERVER_URL` is configured. Incomplete enabled configurations fail explicitly. To disable the endpoint, unset `MCP_SERVER_URL` and the MCP client credentials and redeploy.
+
+Discovery is public at `/.well-known/oauth-protected-resource/mcp` (also available at the root metadata path). The initial `401` advertises OAuth discovery and requests read/write consent. Read-only grants remain supported: write tools are hidden and attempted writes receive `403 insufficient_scope`. Reconnect with `expenses:read expenses:write` when enabling writes. API access tokens are audience-checked and restricted to the exposed routes; existing SPA login behavior is preserved.
+
+### Client setup and compatibility
+
+Use the same HTTPS MCP URL everywhere and complete the Auth0 sign-in/consent screen. Sign in to the expense web app once first so the existing account has an expense profile.
+
+| Client | Setup / limitation |
+| --- | --- |
+| Claude | Add a custom connector using the URL and its registered OAuth client, or an enabled registration mechanism. See [connector authentication](https://claude.com/docs/connectors/building/authentication). |
+| ChatGPT | Add an OAuth MCP app/connector with the URL and its registered OAuth client. Feature availability depends on plan and workspace settings. See [OAuth authentication](https://developers.openai.com/plugins/build/auth). |
+| Gemini CLI | Configure `mcpServers.expenses.httpUrl`; use an OAuth public-client ID and a registered loopback callback. See [Gemini CLI OAuth configuration](https://geminicli.com/docs/tools/mcp-server/). |
+| Gemini web/mobile | Add a custom app in Connected Apps in the web app; use Advanced features for pre-registered OAuth credentials when DCR is unavailable. Mobile uses the web-created connection. Google's rollout currently requires a personal US account, English and History enabled. See [eligibility and setup](https://support.google.com/gemini/answer/17209137?hl=en). |
+| GitHub Copilot desktop / CLI / IDEs | Configure an HTTP MCP server and use the client's OAuth sign-in where supported. IDEs differ in OAuth support; do not replace OAuth with a pasted bearer token. See [CLI configuration](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) and [VS Code MCP setup](https://code.visualstudio.com/docs/copilot/customization/mcp-servers). |
+| GitHub Copilot cloud agent / code review | Repository-configured remote OAuth MCP servers are [not currently supported](https://docs.github.com/copilot/customizing-copilot/extending-copilot-coding-agent-with-mcp). There is deliberately no API-token workaround. |
+| Microsoft 365 Copilot / Copilot Studio | Requires its own agent/plugin or connector configuration and OAuth registration; it is not the GitHub Copilot setup. See [Microsoft OAuth MCP authentication](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/plugin-authentication-oauth). Consumer Copilot and individual IDE surfaces should not be assumed compatible. |
+
+Server interoperability is covered by local protocol/OBO tests, not a certification of every client. Validate browser sign-in, consent, refresh and a read/write operation in each intended client after configuring the real tenant.
+
+### Tool behavior
+
+Group updates change only name, emoji and description; memberships and invitations are preserved. Creation can include known contacts or temporary members but does not issue invitations. Expense updates preserve omitted fields and cannot move an expense into another group. Payer and split IDs must belong to the group; weighted splits must sum correctly. Write annotations tell clients these operations mutate data; client confirmations are not a server-enforced approval mechanism.
+
+`list_expenses` supports `limit` (1-200) and `offset`; follow `nextOffset` until null. `get_balances` includes **all** group expenses and keeps original currencies separate, without conversion or a misleading mixed-currency total. Positive member net means money is owed to that member. No delete tools, profile edits, membership updates, invitations, or import/export tools are exposed.
+
 ## Security Notice
 
 - Cloudflare-hosted deployments (the current public version) use encryption in transit (TLS) and encryption at rest for D1-managed data. See the Cloudflare documentation: https://developers.cloudflare.com/d1/reference/data-security/

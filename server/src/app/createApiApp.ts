@@ -11,6 +11,8 @@ import { createGroupInvitesRouter } from "./routes/groupInvites";
 import { createExchangeRatesRouter } from "./routes/exchangeRates";
 import { createCategoryTagEmojisRouter } from "./routes/categoryTagEmojis";
 import { createOfflineRouter } from "./routes/offline";
+import { createMcpRouter } from "../mcp/router";
+import { delegatedRouteScope } from "./utils/accessToken";
 
 // ---------------------------------------------------------------------------
 // App factory
@@ -30,19 +32,21 @@ export function createApiApp(options: ApiAppOptions) {
   const deps = { db, frontendBaseUrl };
   const app = new Hono<HonoCtx>();
 
-  app.use(
-    "*",
-    cors({
+  const apiCors = cors({
       origin: getAllowedCorsOrigins(),
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
       credentials: true,
-    }),
-  );
+    });
+  app.use("*", (c, next) => {
+    if (options.mcp && (c.req.path === "/mcp" || c.req.path.startsWith("/.well-known/oauth-protected-resource"))) return next();
+    return apiCors(c, next);
+  });
 
   app.use("*", async (c, next) => {
     const start = Date.now();
     const reqId = c.req.header("x-request-id") || createId();
+    c.set("requestId", reqId);
     c.header("X-Request-ID", reqId);
     console.debug(`[api:${reqId}] -> ${c.req.method} ${c.req.path}`);
     await next();
@@ -50,6 +54,10 @@ export function createApiApp(options: ApiAppOptions) {
       `[api:${reqId}] <- ${c.req.method} ${c.req.path} ${c.res.status} (${Date.now() - start}ms)`,
     );
   });
+
+  if (options.mcp) {
+    app.route("/", createMcpRouter(options.mcp, (request) => Promise.resolve(app.fetch(request))));
+  }
 
   app.use("*", async (c, next) => {
     const authHeader = c.req.header("Authorization");
@@ -69,6 +77,14 @@ export function createApiApp(options: ApiAppOptions) {
     }
 
     c.set("auth", auth);
+    if (auth.apiScopes !== undefined) {
+      const scope = delegatedRouteScope(c.req.method, c.req.path);
+      if (!scope || !auth.apiScopes.includes(scope)) {
+        console.warn("[auth] delegated API permission denied for %s %s", c.req.method, c.req.path);
+        c.header("WWW-Authenticate", `Bearer error="insufficient_scope"${scope ? `, scope="${scope}"` : ""}`);
+        return c.json({ error: "Forbidden" }, 403);
+      }
+    }
     return next();
   });
 
