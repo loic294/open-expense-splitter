@@ -37,10 +37,10 @@ export default function MobileTransactionCard({
     <article className="rounded-box border border-base-300 p-3">
       <label className="fieldset gap-1">
         <span className="text-sm font-medium">Name</span>
-        <textarea
-          className="textarea field-sizing-content w-full min-w-0 resize-y text-base"
+        <input
+          type="text"
+          className="input w-full min-w-0 text-base"
           aria-label="Name"
-          rows={2}
           value={transaction.name}
           placeholder="Dinner"
           onChange={(event) => onChange({ name: event.target.value })}
