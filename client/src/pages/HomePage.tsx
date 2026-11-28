@@ -30,7 +30,7 @@ export default function HomePage() {
               <div className="flex w-full flex-col items-start gap-8 text-left lg:flex-row lg:items-center lg:justify-between">
                 <div className="max-w-2xl space-y-5">
                   <div className="space-y-3">
-                    <p className="badge badge-soft badge-primary badge-lg">
+                    <p className="badge badge-primary badge-lg">
                       Open Expense Splitter
                     </p>
                     <h1 className="pt-2 text-4xl font-semibold tracking-tight md:text-5xl">
@@ -44,7 +44,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2 pb-2 text-sm">
-                    <span className="badge badge-outline badge-primary">
+                    <span className="badge badge-primary">
                       Free to use
                     </span>
                     <span className="badge badge-outline">Open source</span>
@@ -153,7 +153,7 @@ export default function HomePage() {
 
             <article className="card card-border bg-base-100 shadow-sm">
               <div className="card-body gap-3">
-                <p className="badge badge-soft badge-primary w-fit">
+                <p className="badge badge-primary w-fit">
                   Practical setup
                 </p>
                 <h2 className="card-title text-xl">

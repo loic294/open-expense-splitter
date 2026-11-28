@@ -134,6 +134,18 @@ export function initializeDB() {
     // Column already exists on subsequent runs.
   }
 
+  for (const [table, column, definition] of [
+    ["users", "theme", "TEXT NOT NULL DEFAULT 'system'"],
+    ["users", "custom_theme", "TEXT NOT NULL DEFAULT ''"],
+    ["users", "override_group_theme", "INTEGER NOT NULL DEFAULT 0"],
+    ["batches", "theme", "TEXT NOT NULL DEFAULT 'system'"],
+  ]) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((item) => item.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
   // Batch members - who participates in each batch
   db.exec(`
     CREATE TABLE IF NOT EXISTS batch_members (

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { isThemeName } from "../utils/themes";
 import type { HonoCtx, RouteDeps, TemporaryMemberPayload } from "../types";
 import {
   requireAuth,
@@ -36,7 +37,7 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
       const { results } = await db
         .prepare(
           `SELECT DISTINCT b.id, b.name, b.emoji, b.description,
-              b.owner_id, b.created_at, b.updated_at
+              b.owner_id, b.theme, b.created_at, b.updated_at
        FROM batches b
        LEFT JOIN batch_members bm ON b.id = bm.batch_id
        WHERE b.owner_id = ? OR bm.user_id = ?
@@ -149,6 +150,28 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
     }
   });
 
+  router.put("/api/groups/:id/theme", async (c) => {
+    try {
+      const userId = getUserIdFromSub(requireAuth(c).sub);
+      const { theme } = await c.req.json<{ theme?: string }>();
+      if (!isThemeName(theme, false)) {
+        console.error("[PUT /api/groups/:id/theme] Invalid theme");
+        return c.json({ error: "Invalid group theme" }, 400);
+      }
+      const group = await db.prepare("SELECT owner_id FROM batches WHERE id = ?")
+        .bind(c.req.param("id")).first<{ owner_id: string }>();
+      if (!group) return c.json({ error: "Group not found" }, 404);
+      if (group.owner_id !== userId) return c.json({ error: "Only the group owner can update it" }, 403);
+      await db.prepare("UPDATE batches SET theme = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND owner_id = ?")
+        .bind(theme, c.req.param("id"), userId).run();
+      return c.json({ theme });
+    } catch (error) {
+      console.error("[PUT /api/groups/:id/theme] Error:", error);
+      return c.json({ error: isUnauthorizedError(error) ? "Unauthorized" : "Could not save group theme" },
+        isUnauthorizedError(error) ? 401 : 500);
+    }
+  });
+
   router.patch("/api/groups/:id", async (c) => {
     try {
       const auth = requireAuth(c);
@@ -215,7 +238,7 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
 
       const updated = await db
         .prepare(
-          "SELECT id, name, emoji, description, owner_id, created_at, updated_at FROM batches WHERE id = ?",
+          "SELECT id, name, emoji, description, owner_id, theme, created_at, updated_at FROM batches WHERE id = ?",
         )
         .bind(batchId)
         .first();

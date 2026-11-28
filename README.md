@@ -88,6 +88,16 @@ Group updates change only name, emoji and description; memberships and invitatio
 
 `list_expenses` supports `limit` (1-200) and `offset`; follow `nextOffset` until null. `get_balances` includes **all** group expenses and keeps original currencies separate, without conversion or a misleading mixed-currency total. Positive member net means money is owed to that member. No delete tools, profile edits, membership updates, invitations, or import/export tools are exposed.
 
+## Appearance and analytics
+
+The default light/dark themes use `#FFC700` primary actions with blue/teal secondary colors. **Profile > Appearance** offers all bundled DaisyUI themes, system appearance, a personal override for group themes, and custom theme CSS from the [DaisyUI generator](https://daisyui.com/theme-generator/). Paste the full `@plugin "daisyui/theme"` export: the editor removes its wrapper, metadata, unsupported properties, and surrounding page styles automatically, and normalizes quoted `color-scheme` values. Supported theme values are still validated; imports and URLs are never applied. Only the cleaned declarations are saved. Built-in choices save and preview immediately; custom CSS uses **Apply and save custom theme**.
+
+Group owners choose a theme in **Group settings**. It applies only on that group's pages; **Follow personal theme** leaves each member's preference unchanged. Theme settings persist to the API and participate in offline sync. Apply migration `0005_add_theme_preferences.sql` before deploying the frontend (Docker initializes the same columns). Account-matched cached settings are restored by an inline, pre-render script in both Cloudflare HTML and the offline app shell, without preference cookies or personalized HTML caching.
+
+Frontend Docker builds now use the repository root as their context (`docker build -f client/Dockerfile .`) so the browser and API share the same theme validation rules. Compose supplies that context and mounts the shared validator for development.
+
+Umami pageviews use the self-hosted instance at `https://analytics.loicbellemarealford.ca` and website ID `6b5a8a72-b180-4df8-9c2b-b4bd00f75816`. Tracking is restricted to the canonical site and its production Pages domain. A before-send hook strips query strings, fragments, group IDs, invitation tokens, dynamic titles, and sensitive payload fields; it respects Do Not Track and Global Privacy Control. No custom events, error capture, or replay is enabled. See `/privacy` for disclosures. If self-hosting, remove or replace the tracker configuration in `client/index.html`.
+
 ## Security Notice
 
 - Cloudflare-hosted deployments (the current public version) use encryption in transit (TLS) and encryption at rest for D1-managed data. See the Cloudflare documentation: https://developers.cloudflare.com/d1/reference/data-security/

@@ -4,6 +4,7 @@ import { useApiCall } from "../api";
 import ColumnVisibilityCard from "../components/ColumnVisibilityCard";
 import CategoryTagEmojiCard from "../components/CategoryTagEmojiCard";
 import GroupFormCard from "../components/GroupFormCard";
+import ThemeSettingsCard from "../components/ThemeSettingsCard";
 import { useAppData } from "../context/AppDataContext";
 import type { ContactInvite, GroupForm, TransactionColumnType } from "../types";
 import { memberName } from "../utils/spending";
@@ -94,6 +95,7 @@ export default function GroupEditPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">Group settings: {group.name}</h1>
+      <ThemeSettingsCard group={group} />
       <GroupFormCard
         title="Update group"
         description="Set the group name, emoji, and members."

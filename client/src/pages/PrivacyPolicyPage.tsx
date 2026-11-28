@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
                 Privacy Policy
               </h1>
               <p className="text-base-content/70 text-sm">
-                Last updated: April 5, 2026
+                Last updated: November 28, 2026
               </p>
             </div>
 
@@ -167,10 +167,33 @@ export default function PrivacyPolicyPage() {
               <div className="card-body">
                 <h2 className="card-title text-xl">7. Cookies and Tracking</h2>
                 <p>
-                  We use cookies and similar technologies to enhance your
-                  experience. Cookies help us remember your preferences and
-                  improve our service. You can control cookie settings through
-                  your browser preferences.
+                  Authentication may use cookies managed by Auth0. We also use
+                  local browser storage for account-scoped offline data and
+                  appearance preferences, including custom theme variables and
+                  your choice to override group themes. These preferences restore
+                  before the page renders; no theme preference cookie is used.
+                  Clearing site data removes locally saved data and unsynced changes.
+                </p>
+                <p>
+                  We use self-hosted Umami analytics at
+                  analytics.loicbellemarealford.ca to understand aggregate usage.
+                  Umami's tracker does not use cookies. We collect pageviews,
+                  referrer sites, browser, operating system, device/screen and
+                  language information, and approximate location derived from
+                  the network request. IP addresses are processed to derive
+                  location and short-lived session identifiers; Umami does not
+                  store raw IP addresses in its analytics database.
+                </p>
+                <p>
+                  Before sending analytics, we remove URL query strings and
+                  fragments, replace group IDs and invitation tokens with
+                  generic route labels, and use a fixed page title. We do not
+                  send account identifiers, emails, expense details, custom theme
+                  CSS, click events, session recordings, or application errors.
+                  Tracking is disabled when your browser exposes Do Not Track
+                  or Global Privacy Control. You may also block the analytics
+                  domain using browser privacy tools. Requests to hosting and
+                  authentication infrastructure may still be logged by those services.
                 </p>
               </div>
             </section>
@@ -201,6 +224,12 @@ export default function PrivacyPolicyPage() {
                       Cloudflare's Privacy Policy
                     </a>{" "}
                     for details on their data collection practices.
+                  </li>
+                  <li>
+                    <strong>Umami (self-hosted analytics):</strong> Usage metrics
+                    are sent to our instance at analytics.loicbellemarealford.ca.
+                    See the <a href="https://docs.umami.is/docs/faq" className="link" target="_blank" rel="noopener noreferrer">Umami documentation</a> for
+                    information about the tracker and its data collection.
                   </li>
                   <li>
                     <strong>Cloudflare Web Analytics:</strong> The public
@@ -237,6 +266,14 @@ export default function PrivacyPolicyPage() {
                   to provide our services and comply with legal obligations. You
                   can request deletion of your account and associated data at
                   any time.
+                </p>
+                <p>
+                  Self-hosted Umami has no automatic retention limit by default;
+                  analytics records remain until the instance operator deletes
+                  them. Browser-stored offline data and preferences remain until
+                  you clear site data. Signing out removes the active theme
+                  cache and disables offline access, but preserves unsynced
+                  account changes for your next sign-in.
                 </p>
               </div>
             </section>

@@ -4,6 +4,7 @@ import { API_URL, ApiRequestError, callApi } from "../api";
 import { OfflineClient, OFFLINE_CHANGED } from "./engine";
 import { readLocalData, type LocalData } from "./store";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { clearThemeCache } from "../utils/theme";
 
 const SESSION_KEY = "expense-splitter:offline-session";
 export interface InstallEvent extends Event {
@@ -186,6 +187,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [client, transport]);
   const clearSession = useCallback(() => {
     localStorage.removeItem(SESSION_KEY);
+    clearThemeCache();
     setRemembered(undefined);
     setData(undefined);
   }, []);

@@ -25,10 +25,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - context: ./client
+          - context: .
+            dockerfile: client/Dockerfile
             image: client
             login_variant: login
           - context: ./server
+            dockerfile: server/Dockerfile
             image: server
             login_variant: login
 
@@ -60,6 +62,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -1,15 +1,16 @@
 FROM node:20-alpine
 
-WORKDIR /app
+WORKDIR /app/client
 
 ARG VITE_LOGIN_VARIANT=login
 ENV VITE_LOGIN_VARIANT=${VITE_LOGIN_VARIANT}
 
-COPY package*.json ./
+COPY client/package*.json ./
 
 RUN npm install --include=optional
 
-COPY . .
+COPY client/ .
+COPY server/src/app/utils/themes.ts /app/server/src/app/utils/themes.ts
 
 EXPOSE 5173
 

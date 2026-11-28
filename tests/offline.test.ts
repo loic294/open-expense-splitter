@@ -7,6 +7,7 @@ import { createApiApp } from "../server/src/app/createApiApp";
 import { createSqliteD1Database } from "../server/src/platform/sql-adapter";
 import { OfflineClient, SyncError } from "../client/src/offline/engine";
 import { readLocalData, updateLocalData, type Snapshot } from "../client/src/offline/store";
+import { parseCustomTheme } from "../server/src/app/utils/themes";
 
 function fixture() {
   const db = new Database(":memory:");
@@ -50,6 +51,72 @@ const expense = {
   tags: '"Paris, Amsterdam", Trip', paidById: "user_alice", splitType: "equal",
   splitData: { includedMemberIds: ["user_alice"], values: {} },
 };
+
+test("custom user themes and group themes survive offline reload and replay without membership changes", async () => {
+  const f = fixture();
+  try {
+    const css = readFileSync(new URL("./fixtures/daisyui-theme.css", import.meta.url), "utf8");
+    assert.equal(parseCustomTheme(css)["--color-primary"], "oklch(54% 0.245 262.881)");
+    const client = f.client();
+    await client.refresh();
+    f.setConnected(false);
+    const profile = await client.request("/api/me");
+    await client.request("/api/me", { method: "PATCH", body: JSON.stringify({
+      ...profile, theme: "custom", custom_theme: css, override_group_theme: 1,
+    }) });
+    await client.request("/api/groups/trip/theme", { method: "PUT", body: JSON.stringify({ theme: "forest" }) });
+    const reloaded = f.client();
+    assert.equal((await reloaded.request("/api/me")).custom_theme, css);
+    assert.equal((await reloaded.request("/api/groups")).batches[0].theme, "forest");
+    f.setConnected(true);
+    await reloaded.sync();
+    assert.equal(f.db.prepare("SELECT theme, override_group_theme FROM users WHERE id = 'user_alice'").get().theme, "custom");
+    assert.equal(f.db.prepare("SELECT theme FROM batches WHERE id = 'trip'").get().theme, "forest");
+    assert.equal(f.db.prepare("SELECT COUNT(*) AS count FROM batch_members").get().count, 1);
+    const request = (token: string, theme: string) => f.app.request("/api/groups/trip/theme", {
+      method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ theme }),
+    });
+    assert.equal((await request("bob", "dark")).status, 403);
+    assert.equal((await request("alice", "custom")).status, 400);
+    assert.equal((await request("alice", "dark")).status, 200);
+    assert.equal(f.db.prepare("SELECT theme FROM batches WHERE id = 'trip'").get().theme, "dark");
+    const updated = await f.app.request("/api/me", {
+      method: "PATCH", headers: { Authorization: "Bearer alice", "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Alice", email: "alice@example.test", theme: "dark" }),
+    });
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).custom_theme, css);
+  } finally { f.db.close(); }
+});
+
+test("theme CSS rejects page styles, network references, scripts and incomplete palettes", async () => {
+  const f = fixture();
+  try {
+    for (const css of [
+      "body { color: red; }",
+      '@import "https://example.test/theme.css";',
+      '--color-primary: url("https://example.test/image");',
+      '--color-primary: #FFC700;',
+      '</style><script>alert(1)</script>',
+    ]) {
+      assert.throws(() => parseCustomTheme(css));
+      const response = await f.app.request("/api/me", {
+        method: "PATCH", headers: { Authorization: "Bearer alice", "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Alice", email: "alice@example.test", theme: "custom", custom_theme: css }),
+      });
+      assert.equal(response.status, 400);
+    }
+    const profile = f.db.prepare("SELECT * FROM users WHERE id = 'user_alice'").get();
+    const response = await f.app.request("/api/offline/sync", {
+      method: "POST", headers: { Authorization: "Bearer alice", "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "bad-theme", resource: "profile", base: profile,
+        value: { ...profile, theme: "custom", custom_theme: "body { color: red; }" } }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(f.db.prepare("SELECT theme FROM users WHERE id = 'user_alice'").get().theme, "system");
+  } finally { f.db.close(); }
+});
 
 test("offline create/edit/delete survives reload, replays in order, and isolates accounts", async () => {
   const f = fixture();

@@ -18,11 +18,13 @@ export default function ProfileFormCard({
   onSubmit,
   onReload,
 }: ProfileFormCardProps) {
-  const [form, setForm] = useState<ProfileForm>(initialProfile);
+  const [form, setForm] = useState(() => ({
+    name: initialProfile.name, email: initialProfile.email, picture: initialProfile.picture,
+  }));
 
   useEffect(() => {
-    setForm(initialProfile);
-  }, [initialProfile]);
+    setForm({ name: initialProfile.name, email: initialProfile.email, picture: initialProfile.picture });
+  }, [initialProfile.name, initialProfile.email, initialProfile.picture]);
 
   const handleImageUpload = (file?: File) => {
     if (!file || !file.type.startsWith("image/")) {
@@ -39,7 +41,7 @@ export default function ProfileFormCard({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    await onSubmit(form);
+    await onSubmit({ ...initialProfile, ...form });
   };
 
   return (

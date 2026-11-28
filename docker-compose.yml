@@ -1,8 +1,8 @@
 services:
   frontend:
     build:
-      context: ./client
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: client/Dockerfile
     ports:
       - "5173:5173"
     env_file: .env
@@ -13,7 +13,8 @@ services:
       - VITE_AUTH0_CLIENT_ID=${AUTH0_CLIENT_ID}
       - TAILWIND_DISABLE_OXIDE=1
     volumes:
-      - ./client/src:/app/src
+      - ./client/src:/app/client/src
+      - ./server/src/app/utils/themes.ts:/app/server/src/app/utils/themes.ts:ro
     depends_on:
       - backend
     command: npm run dev

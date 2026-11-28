@@ -28,9 +28,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Docker
-.dockerignore
-
 # Browser test output
 test-results/
 playwright-report/
