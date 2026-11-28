@@ -1,4 +1,3 @@
-import { useAuth0 } from "@auth0/auth0-react";
 import {
   createContext,
   useCallback,
@@ -18,6 +17,8 @@ import type {
   TransactionColumnType,
 } from "../types";
 import { getBaseUrl, isUnauthenticatedPath } from "../utils/authRoutes";
+import { useOffline } from "../offline/context";
+import { OFFLINE_REFRESHED } from "../offline/engine";
 
 interface AppDataContextValue {
   bootstrapping: boolean;
@@ -66,7 +67,7 @@ function readRememberedGroupId() {
 }
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated, logout } = useAuth0();
+  const { authenticated: isAuthenticated } = useOffline();
   const apiCall = useApiCall();
   const [bootstrapping, setBootstrapping] = useState(true);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -273,6 +274,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    const refresh = () => {
+      void Promise.all([refreshGroups(), refreshProfile()]);
+    };
+    window.addEventListener(OFFLINE_REFRESHED, refresh);
+    return () => window.removeEventListener(OFFLINE_REFRESHED, refresh);
+  }, [refreshGroups, refreshProfile]);
+
+  useEffect(() => {
     if (!isAuthenticated) {
       setBootstrapping(false);
       setGroups([]);
@@ -299,7 +308,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           const returnTo = getBaseUrl();
 
           if (!isUnauthenticatedPath(window.location.pathname)) {
-            logout({ logoutParams: { returnTo } });
+            // Keep the user's queued work intact until they authenticate again.
+            console.error("[offline] Sign-in required; local changes are preserved");
             return;
           }
 
@@ -314,7 +324,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     initialize();
   }, [
     isAuthenticated,
-    logout,
     apiCall,
     refreshGroups,
     refreshProfile,

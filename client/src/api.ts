@@ -1,9 +1,11 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useOffline } from "./offline/context";
+import { SyncError } from "./offline/engine";
 
 // API calls use explicit backend URLs when configured.
 // In production, default to same-origin so Cloudflare Pages Functions can proxy /api/*.
-const API_URL =
+export const API_URL =
   import.meta.env.VITE_PUBLIC_BACKEND_URL ||
   import.meta.env.VITE_API_URL ||
   (import.meta.env.PROD ? "" : "http://localhost:3000");
@@ -14,14 +16,16 @@ function createRequestId() {
 
 interface ApiError {
   error: string;
+  current?: import("./offline/store").Row | null;
 }
 
-export class ApiRequestError extends Error {
+export class ApiRequestError extends SyncError {
   constructor(
     message: string,
-    public readonly status: number,
+    status: number,
+    current?: import("./offline/store").Row | null,
   ) {
-    super(message);
+    super(message, status, current);
     this.name = "ApiRequestError";
   }
 }
@@ -77,7 +81,7 @@ export async function callApi(
       responseRequestId: response.headers.get("X-Request-ID"),
       error,
     });
-    throw new ApiRequestError(error.error || "API error", response.status);
+    throw new ApiRequestError(error.error || "API error", response.status, error.current);
   }
 
   console.debug("[api] response ok", {
@@ -91,45 +95,7 @@ export async function callApi(
 }
 
 export function useApiCall() {
-  const { getIdTokenClaims } = useAuth0();
-
-  return useCallback(
-    async (endpoint: string, options: RequestInit = {}) => {
-      let token: string | null = null;
-      let tokenSource: "id-token" | "none" = "none";
-
-      const claims = await getIdTokenClaims().catch((e) => {
-        console.error("[auth] getIdTokenClaims failed:", e);
-        return null;
-      });
-      token = claims?.__raw ?? null;
-      if (token) {
-        const parts = token.split(".");
-        const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const payload = JSON.parse(
-          atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=")),
-        );
-        console.debug("[auth] ID token payload:", {
-          iss: payload.iss,
-          aud: payload.aud,
-          sub: payload.sub,
-          exp: new Date(payload.exp * 1000).toISOString(),
-        });
-        tokenSource = "id-token";
-      } else {
-        console.warn("[auth] no ID token available");
-      }
-
-      console.debug("[api] calling", {
-        method: options.method ?? "GET",
-        endpoint,
-        hasToken: !!token,
-        tokenSource,
-      });
-      return callApi(endpoint, { ...options, token: token || undefined });
-    },
-    [getIdTokenClaims],
-  );
+  return useOffline().apiCall;
 }
 
 export function useUserProfile() {

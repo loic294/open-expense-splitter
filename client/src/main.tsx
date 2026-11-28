@@ -1,18 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import App from "./App.tsx";
 import { Auth0ProviderWrapper } from "./Auth0Provider.tsx";
 import "./index.css";
-
-registerSW({
-  immediate: true,
-});
+import { OfflineProvider } from "./offline/context";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Auth0ProviderWrapper>
-      <App />
+      <OfflineProvider>
+        <App />
+      </OfflineProvider>
     </Auth0ProviderWrapper>
   </React.StrictMode>,
 );

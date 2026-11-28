@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
@@ -12,7 +12,5 @@ RUN npm install --include=optional
 COPY . .
 
 EXPOSE 5173
-
-ENV TAILWIND_DISABLE_OXIDE=1
 
 CMD ["npm", "run", "dev"]

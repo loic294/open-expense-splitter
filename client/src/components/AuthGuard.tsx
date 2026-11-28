@@ -3,14 +3,16 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import HomePage from "../pages/HomePage";
 import LoginPage from "../pages/LoginPage";
 import { isUnauthenticatedPath } from "../utils/authRoutes";
+import { useOffline } from "../offline/context";
 
 export default function AuthGuard() {
-  const { isAuthenticated, isLoading } = useAuth0();
+  const { isLoading } = useAuth0();
+  const { authenticated: isAuthenticated, online } = useOffline();
   const location = useLocation();
   const loginVariant = import.meta.env.VITE_LOGIN_VARIANT;
   const shouldUseHomePage = loginVariant === "home";
 
-  if (isLoading) {
+  if (isLoading && (online || !isAuthenticated)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-200">
         <span

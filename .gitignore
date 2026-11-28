@@ -30,3 +30,7 @@ yarn-error.log*
 
 # Docker
 .dockerignore
+
+# Browser test output
+test-results/
+playwright-report/

@@ -5,10 +5,14 @@ import logo from "../assets/OpenExpenseSplitterLogo.svg";
 import { useAppData } from "../context/AppDataContext";
 import NavbarActionsContext from "../context/NavbarActionsContext";
 import Footer from "./Footer";
+import OfflineStatus from "./OfflineStatus";
+import { useOffline } from "../offline/context";
 
 export default function AppShell() {
-  const { logout, user } = useAuth0();
+  const { logout } = useAuth0();
+  const { user, online, clearSession } = useOffline();
   const {
+    bootstrapping,
     groups,
     loadingGroups,
     profile,
@@ -212,8 +216,10 @@ export default function AppShell() {
                       type="button"
                       onClick={() => {
                         closeDropdowns();
+                        clearSession();
                         logout({
                           logoutParams: { returnTo: window.location.origin },
+                          ...(online ? {} : { openUrl: false }),
                         });
                       }}
                     >
@@ -225,9 +231,15 @@ export default function AppShell() {
             </nav>
           </div>
         </header>
+        <OfflineStatus />
 
         <main id="main-content" className="w-full p-3 md:p-4 flex-1">
-          <Outlet />
+          {bootstrapping ? (
+            <div className="min-h-[40vh] flex items-center justify-center" role="status">
+              <span className="loading loading-spinner loading-lg" aria-hidden="true" />
+              <span className="sr-only">Loading saved data...</span>
+            </div>
+          ) : <Outlet />}
         </main>
 
         <div className="p-4">

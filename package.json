@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
+    "test:pwa": "playwright test --config=tests/pwa.config.ts",
     "dev": "docker compose up",
     "build": "docker compose build",
     "down": "docker compose down"
