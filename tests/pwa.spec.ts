@@ -71,7 +71,12 @@ test("group landing cards show all groups and members instead of redirecting to 
   await expect(trip.getByRole("img", { name: "Blair", exact: true })).toContainText("B");
   await expect(household.getByRole("img", { name: "Guest", exact: true })).toContainText("G");
   await expect(trip.getByRole("link", { name: "Open group", exact: true })).toHaveAttribute("href", "/groups/trip");
-  await expect(household.getByRole("link", { name: "Open group", exact: true })).toContainText("->");
+  const openGroup = household.getByRole("link", { name: "Open group", exact: true });
+  await expect(openGroup).toHaveClass(/\bbtn-ghost\b/);
+  await expect(openGroup.locator("svg.lucide-arrow-right")).toBeVisible();
+  const buttonBounds = await openGroup.boundingBox();
+  const cardBounds = await household.boundingBox();
+  expect(buttonBounds!.width).toBeLessThan(cardBounds!.width / 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("group-cards.png"), fullPage: true, animations: "disabled" });
   await page.emulateMedia({ colorScheme: "dark" });

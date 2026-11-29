@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useAppData } from "../context/AppDataContext";
 import { memberName } from "../utils/spending";
 
@@ -99,10 +100,10 @@ export default function GroupsPage() {
                 <div className="card-actions mt-auto">
                   <Link
                     to={`/groups/${group.id}`}
-                    className="btn btn-primary btn-sm w-full justify-between"
+                    className="btn btn-ghost btn-sm w-fit"
                     onClick={() => rememberGroupId(group.id)}
                   >
-                    Open group <span aria-hidden="true">-&gt;</span>
+                    Open group <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
               </div>
