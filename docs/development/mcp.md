@@ -4,6 +4,8 @@ MCP lets an AI assistant work with your expenses after you sign in and give perm
 
 The server can read your profile, contacts, groups, expenses, and balances, and can create or update groups and expenses if you allow writing. It does not offer every app action.
 
+MCP results and delegated OAuth API responses omit profile pictures, including embedded image data in group members and contacts. Other fields and complete group memberships are preserved. The web app still receives profile pictures for its avatars.
+
 ## 1. Pick the public address
 
 For the hosted project, use:

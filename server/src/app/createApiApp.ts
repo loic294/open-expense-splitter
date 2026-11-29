@@ -13,6 +13,7 @@ import { createCategoryTagEmojisRouter } from "./routes/categoryTagEmojis";
 import { createOfflineRouter } from "./routes/offline";
 import { createMcpRouter } from "../mcp/router";
 import { delegatedRouteScope } from "./utils/accessToken";
+import { withoutProfilePictures } from "./utils/profilePictures";
 
 // ---------------------------------------------------------------------------
 // App factory
@@ -86,7 +87,15 @@ export function createApiApp(options: ApiAppOptions) {
         return c.json({ error: "Forbidden" }, 403);
       }
     }
-    return next();
+    await next();
+    if (auth.apiScopes !== undefined && c.res.body !== null &&
+        c.res.headers.get("Content-Type")?.startsWith("application/json")) {
+      const headers = new Headers(c.res.headers);
+      headers.delete("Content-Length");
+      c.res = new Response(JSON.stringify(withoutProfilePictures(await c.res.json())), {
+        status: c.res.status, statusText: c.res.statusText, headers,
+      });
+    }
   });
 
   app.get("/", (c) =>
