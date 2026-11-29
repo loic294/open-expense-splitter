@@ -7,11 +7,14 @@ declare global {
   }
 }
 
-async function seedOfflineAccount(page: Page, insights = false, currency = "USD", groupsMode: "single" | "multiple" | "empty" = "single") {
-  await page.evaluate(async ({ insights, currency, groupsMode }) => {
+async function seedOfflineAccount(page: Page, insights = false, currency = "USD", groupsMode: "single" | "multiple" | "empty" = "single", memberCount = 1) {
+  await page.evaluate(async ({ insights, currency, groupsMode, memberCount }) => {
     localStorage.setItem("expense-splitter:offline-session", JSON.stringify({ sub: "pwa-test", name: "Test user" }));
     const profile = { id: "user_pwa-test", name: "Test user", email: "test@example.test", picture: "" };
     const group = { id: "trip", name: "Offline trip", emoji: "T", owner_id: profile.id, description: null, canEdit: true, members: [{ ...profile, is_temporary: 0 }] };
+    for (let index = 1; index < memberCount; index++) {
+      group.members.push({ id: `member-${index}`, name: `Member ${index}`, email: "", picture: "", is_temporary: 0 });
+    }
     const groups = groupsMode === "empty" ? [] : [group];
     if (groupsMode === "multiple") {
       group.emoji = "🏖️";
@@ -53,7 +56,38 @@ async function seedOfflineAccount(page: Page, insights = false, currency = "USD"
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  }, { insights, currency, groupsMode });
+  }, { insights, currency, groupsMode, memberCount });
+}
+
+for (const memberCount of [4, 7]) {
+  test(`group cards cap avatars at four and keep Open inline with ${memberCount} members`, async ({ page }, testInfo) => {
+    await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+    await page.goto("/");
+    await seedOfflineAccount(page, false, "USD", "single", memberCount);
+    await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+    await page.reload();
+    const card = page.getByRole("region", { name: "Offline trip", exact: true });
+    const members = card.getByRole("list", { name: "Group members" });
+    await expect(members.getByRole("img")).toHaveCount(4);
+    await expect(members.getByRole("listitem")).toHaveCount(memberCount > 4 ? 5 : 4);
+    if (memberCount > 4) {
+      await expect(members.getByLabel("3 more members", { exact: true })).toHaveText("+3");
+      await expect(card.getByRole("img", { name: "Member 4", exact: true })).toHaveCount(0);
+    }
+    const open = card.getByRole("link", { name: "Open", exact: true });
+    for (const width of [320, 390, 640, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const memberBounds = await members.boundingBox();
+      const buttonBounds = await open.boundingBox();
+      expect(Math.abs(
+        memberBounds!.y + memberBounds!.height / 2 -
+        (buttonBounds!.y + buttonBounds!.height / 2),
+      )).toBeLessThan(1);
+      expect(memberBounds!.x + memberBounds!.width).toBeLessThanOrEqual(buttonBounds!.x);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.screenshot({ path: testInfo.outputPath("inline-members.png"), animations: "disabled" });
+  });
 }
 
 test("group landing cards show all groups and members instead of redirecting to the remembered group", async ({ page }, testInfo) => {
@@ -84,8 +118,8 @@ test("group landing cards show all groups and members instead of redirecting to 
     )).toBe(`"${name}"`);
   }
   await page.getByRole("heading", { name: "Your groups", exact: true }).hover();
-  await expect(trip.getByRole("link", { name: "Open group", exact: true })).toHaveAttribute("href", "/groups/trip");
-  const openGroup = household.getByRole("link", { name: "Open group", exact: true });
+  await expect(trip.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("href", "/groups/trip");
+  const openGroup = household.getByRole("link", { name: "Open", exact: true });
   await expect(openGroup).toHaveClass(/\bbtn-ghost\b/);
   await expect(openGroup.locator("svg.lucide-arrow-right")).toBeVisible();
   const buttonBounds = await openGroup.boundingBox();
@@ -95,7 +129,7 @@ test("group landing cards show all groups and members instead of redirecting to 
   await page.screenshot({ path: testInfo.outputPath("group-cards.png"), fullPage: true, animations: "disabled" });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: testInfo.outputPath("group-cards-dark.png"), fullPage: true, animations: "disabled" });
-  await trip.getByRole("link", { name: "Open group", exact: true }).click();
+  await trip.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL("/groups/trip");
   await page.getByRole("button", { name: "Open Expense Splitter", exact: false }).click();
   await expect(page).toHaveURL("/");
@@ -111,7 +145,7 @@ test("empty group landing keeps the overview and offers group creation", async (
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "No groups yet", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Create new group", exact: true })).toHaveAttribute("href", "/groups/new");
-  await expect(page.getByRole("link", { name: "Open group", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open", exact: true })).toHaveCount(0);
 });
 
 test("emoji picker searches, dismisses and saves full emoji sequences in group settings", async ({ page, context }, testInfo) => {
@@ -251,7 +285,7 @@ test("installed app renders and persists edits after a real offline reload", asy
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
   await page.reload();
   await expect(page.getByRole("heading", { name: "Your groups", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Open group", exact: true }).click();
+  await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { name: "T Offline trip" })).toBeAttached();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();

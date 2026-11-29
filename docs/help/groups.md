@@ -4,7 +4,7 @@ A group keeps one set of shared expenses together. Members can see that group's 
 
 ## Open a group
 
-After signing in, **Your groups** lists your groups as cards with their names, emojis, and member thumbnails. Choose **Open group** with the arrow icon to view a group's expenses. Select the app logo or **All groups** in the group menu to return to this page.
+After signing in, **Your groups** lists your groups as cards with their names, emojis, and member thumbnails. Up to four members appear beside the **Open** button, with a final **+N** circle showing any remaining members. Choose **Open** with the arrow icon to view a group's expenses. Select the app logo or **All groups** in the group menu to return to this page.
 
 Hover over a member thumbnail to see their name in a tooltip.
 

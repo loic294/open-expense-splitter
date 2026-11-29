@@ -3,6 +3,8 @@ import { ArrowRight } from "lucide-react";
 import { useAppData } from "../context/AppDataContext";
 import { memberName } from "../utils/spending";
 
+const MAX_VISIBLE_MEMBERS = 4;
+
 export default function GroupsPage() {
   const { groups, loadingGroups, groupsError, refreshGroups, rememberGroupId } =
     useAppData();
@@ -48,7 +50,7 @@ export default function GroupsPage() {
               aria-labelledby={`group-${group.id}`}
               className="card card-border bg-base-100"
             >
-              <div className="card-body gap-5">
+              <div className="card-body gap-5 p-5">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="shrink-0 text-3xl" aria-hidden="true">
                     {group.emoji}
@@ -60,53 +62,65 @@ export default function GroupsPage() {
                     {group.name}
                   </h2>
                 </div>
-                <div className="space-y-2">
-                  <ul
-                    aria-label="Group members"
-                    className="flex flex-wrap gap-1"
-                  >
-                    {group.members.map((member) => (
-                      <li
-                        key={member.id}
-                        className="tooltip"
-                        data-tip={memberName(member)}
-                      >
-                        <div className="avatar avatar-placeholder">
-                          <div className="w-9 rounded-full bg-base-200 text-base-content/70">
-                            {member.picture ? (
-                              <img
-                                src={member.picture}
-                                alt={memberName(member)}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                              />
-                            ) : (
-                              <span
-                                role="img"
-                                aria-label={memberName(member)}
-                                className="text-xs font-medium"
-                              >
-                                {memberName(member).trim()[0]?.toUpperCase() || "U"}
-                              </span>
-                            )}
+                <div className="mt-auto space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <ul
+                      aria-label="Group members"
+                      className="flex shrink-0 items-center"
+                    >
+                      {group.members.slice(0, MAX_VISIBLE_MEMBERS).map((member) => (
+                        <li
+                          key={member.id}
+                          className="tooltip -ml-3 first:ml-0 hover:z-10"
+                          data-tip={memberName(member)}
+                        >
+                          <div className="avatar avatar-placeholder">
+                            <div className="w-8 rounded-full bg-base-200 text-base-content/70 ring-2 ring-base-100">
+                              {member.picture ? (
+                                <img
+                                  src={member.picture}
+                                  alt={memberName(member)}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <span
+                                  role="img"
+                                  aria-label={memberName(member)}
+                                  className="text-xs font-medium"
+                                >
+                                  {memberName(member).trim()[0]?.toUpperCase() || "U"}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ))}
+                      {group.members.length > MAX_VISIBLE_MEMBERS && (
+                        <li
+                          className="avatar avatar-placeholder -ml-3"
+                          aria-label={`${group.members.length - MAX_VISIBLE_MEMBERS} more members`}
+                        >
+                          <div className="w-8 rounded-full bg-base-300 text-base-content ring-2 ring-base-100">
+                            <span className="text-xs font-medium">
+                              +{group.members.length - MAX_VISIBLE_MEMBERS}
+                            </span>
+                          </div>
+                        </li>
+                      )}
+                    </ul>
+                    <Link
+                      to={`/groups/${group.id}`}
+                      className="btn btn-ghost btn-sm w-fit shrink-0 px-2"
+                      onClick={() => rememberGroupId(group.id)}
+                    >
+                      Open <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  </div>
                   <p className="text-xs text-base-content/60">
                     {group.members.length}{" "}
                     {group.members.length === 1 ? "member" : "members"}
                   </p>
-                </div>
-                <div className="card-actions mt-auto">
-                  <Link
-                    to={`/groups/${group.id}`}
-                    className="btn btn-ghost btn-sm w-fit"
-                    onClick={() => rememberGroupId(group.id)}
-                  >
-                    Open group <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
                 </div>
               </div>
             </section>
