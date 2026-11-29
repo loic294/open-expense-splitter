@@ -1,6 +1,6 @@
 import { useAuth0, type User } from "@auth0/auth0-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { API_URL, ApiRequestError, callApi } from "../api";
+import { API_URL, ApiRequestError, callApi, isAuthenticationFailure } from "../api";
 import { OfflineClient, OFFLINE_CHANGED } from "./engine";
 import { readLocalData, type LocalData } from "./store";
 import { useRegisterSW } from "virtual:pwa-register/react";
@@ -80,7 +80,14 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     if (!claims?.__raw) throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
     if (claims.sub !== auth.user?.sub) throw new ApiRequestError("Account changed. Sign in to the original account to sync its local changes.", 401);
     console.debug("[auth] API token acquisition", { tokenSource: "id-token", hasToken: true });
-    return callApi(endpoint, { ...options, token: claims.__raw });
+    try {
+      return await callApi(endpoint, { ...options, token: claims.__raw });
+    } catch (error) {
+      if (isAuthenticationFailure(error)) {
+        throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
+      }
+      throw error;
+    }
   }, [auth.isAuthenticated, auth.user?.sub, auth.getAccessTokenSilently, auth.getIdTokenClaims]);
   const client = useMemo(() => account ? new OfflineClient(account, transport) : undefined, [account, transport]);
 
@@ -147,15 +154,24 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!client || !online || !auth.isAuthenticated) return;
-    const sync = () => client.sync().catch((error) => {
-      console.error("[offline] Background sync failed", error);
-      reportError(error, { source: "sync" });
-      setError(error instanceof Error ? error.message : "Sync failed");
-    });
+    let cancelled = false;
+    const sync = async () => {
+      if (!navigator.onLine) return;
+      try {
+        await client.sync();
+        const next = await readLocalData(client.account);
+        if (!cancelled && !next.queue.length) setError(undefined);
+      } catch (error) {
+        console.error("[offline] Background sync failed", error);
+        reportError(error, { source: "sync" });
+        if (!cancelled) setError(error instanceof Error ? error.message : "Sync failed");
+      }
+    };
     void sync();
     const timer = window.setInterval(sync, 15000);
     window.addEventListener("focus", sync);
     return () => {
+      cancelled = true;
       clearInterval(timer);
       window.removeEventListener("focus", sync);
     };

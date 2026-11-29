@@ -22,6 +22,8 @@ Creating groups, invitations, membership changes, and CSV imports still need int
 
 Keep the app open after reconnecting. Changes are sent in order, including changes saved before a reload. Sign in again if your session expired.
 
+The app retries its connection even when no changes are pending. A sign-in warning clears after a successful sync; if it persists, use **Sign in again**. Your pending changes stay saved on this device.
+
 If another device changed an item, syncing pauses. Compare both versions, then choose **Keep local changes** or **Use server version**. If a change is rejected, it remains saved so you can retry.
 
 Sync pending changes before importing, inviting people, or changing membership. App updates wait until the pending-change list is empty.
