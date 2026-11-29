@@ -38,6 +38,7 @@ export default function AppShell() {
   const fallbackGroup = getGroupById(getPreferredGroupId());
   const activeGroup = currentGroup || fallbackGroup;
   const isProfileRoute = location.pathname === "/profile";
+  const isGroupsRoute = location.pathname === "/";
 
   const closeDropdowns = () => {
     if (groupsDropdownRef.current) groupsDropdownRef.current.open = false;
@@ -54,8 +55,8 @@ export default function AppShell() {
               type="button"
               className="flex min-w-0 items-center gap-2 text-sm md:text-lg font-semibold"
               onClick={() => {
-                const nextGroupId = activeGroup?.id || getPreferredGroupId();
-                navigate(nextGroupId ? `/groups/${nextGroupId}` : "/");
+                closeDropdowns();
+                navigate("/");
               }}
             >
               <img
@@ -110,23 +111,43 @@ export default function AppShell() {
               >
                 <summary
                   className="btn min-h-11 md:min-h-8 md:btn-sm gap-2"
-                  aria-label={`Group: ${loadingGroups ? "Loading groups" : activeGroup?.name || "Create your first group"}`}
+                  aria-label={
+                    isGroupsRoute
+                      ? "Your groups"
+                      : `Group: ${loadingGroups ? "Loading groups" : activeGroup?.name || "Create your first group"}`
+                  }
                 >
-                  <span>{activeGroup?.emoji || "💸"}</span>
+                  {!isGroupsRoute && <span>{activeGroup?.emoji || "💸"}</span>}
                   <span className="max-w-40 truncate">
                     {loadingGroups
                       ? "Loading groups..."
-                      : activeGroup?.name || "Create your first group"}
+                      : isGroupsRoute
+                        ? "Your groups"
+                        : activeGroup?.name || "Create your first group"}
                   </span>
                 </summary>
                 <ul className="menu dropdown-content left-0 md:left-auto z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-sm">
+                  <li>
+                    <button
+                      type="button"
+                      className={isGroupsRoute ? "menu-active" : ""}
+                      onClick={() => {
+                        navigate("/");
+                        closeDropdowns();
+                      }}
+                    >
+                      All groups
+                    </button>
+                  </li>
                   {groups.length > 0 ? (
                     groups.map((group) => (
                       <li key={group.id}>
                         <button
                           type="button"
                           className={
-                            activeGroup?.id === group.id ? "menu-active" : ""
+                            !isGroupsRoute && activeGroup?.id === group.id
+                              ? "menu-active"
+                              : ""
                           }
                           onClick={() => {
                             rememberGroupId(group.id);
@@ -155,7 +176,7 @@ export default function AppShell() {
                       Create new group
                     </button>
                   </li>
-                  {activeGroup?.canEdit && (
+                  {!isGroupsRoute && activeGroup?.canEdit && (
                     <li>
                       <button
                         type="button"

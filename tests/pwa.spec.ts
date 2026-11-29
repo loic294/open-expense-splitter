@@ -7,11 +7,18 @@ declare global {
   }
 }
 
-async function seedOfflineAccount(page: Page, insights = false, currency = "USD") {
-  await page.evaluate(async ({ insights, currency }) => {
+async function seedOfflineAccount(page: Page, insights = false, currency = "USD", groupsMode: "single" | "multiple" | "empty" = "single") {
+  await page.evaluate(async ({ insights, currency, groupsMode }) => {
     localStorage.setItem("expense-splitter:offline-session", JSON.stringify({ sub: "pwa-test", name: "Test user" }));
     const profile = { id: "user_pwa-test", name: "Test user", email: "test@example.test", picture: "" };
     const group = { id: "trip", name: "Offline trip", emoji: "T", owner_id: profile.id, description: null, canEdit: true, members: [{ ...profile, is_temporary: 0 }] };
+    const groups = groupsMode === "empty" ? [] : [group];
+    if (groupsMode === "multiple") {
+      group.emoji = "🏖️";
+      group.members[0].picture = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='gold'/%3E%3C/svg%3E";
+      groups.push({ ...group, id: "household", name: "Household", emoji: "🏠", members: [{ id: "guest", name: "Guest", email: "", picture: "", is_temporary: 1 }] });
+      localStorage.setItem("selectedGroupId", "trip");
+    }
     const spending = { id: "train", batch_id: "trip", name: "Train", description: "Train", details: "Tickets", amount: 12.5, currency: "USD", date: "2026-11-28", category: "Travel", tags: "Trip", paid_by_id: profile.id, split_type: "equal", split_data: JSON.stringify({ includedMemberIds: [profile.id], values: {} }) };
     if (insights) group.members.push({ id: "blair", name: "Blair", email: "blair@example.test", picture: "", is_temporary: 0 });
     const spendings = insights ? [
@@ -24,7 +31,7 @@ async function seedOfflineAccount(page: Page, insights = false, currency = "USD"
       snapshot: {
         resources: { profile, "group:trip": { id: group.id, name: group.name, emoji: group.emoji, owner_id: group.owner_id, description: null }, ...Object.fromEntries(spendings.map((expense) => [`spending:${expense.id}`, expense])), "currency:trip": null, "columns:trip": null, mapping: null },
         cache: {
-          "/api/me": profile, "/api/groups": { batches: [group], total: 1 },
+          "/api/me": profile, "/api/groups": { batches: groups, total: groups.length },
           "/api/spendings?batchId=trip": { spendings: spendings.map((expense) => ({ ...expense, transaction_date: expense.date, split_data: JSON.parse(expense.split_data) })) },
           "/api/groups/trip/currency-preference": { currency, supportedCurrencies: ["USD", "CAD"] },
           "/api/groups/trip/column-visibility": { visibleColumns: ["name", "amount", "currency", "date", "paid_by", "split"] },
@@ -46,8 +53,97 @@ async function seedOfflineAccount(page: Page, insights = false, currency = "USD"
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  }, { insights, currency });
+  }, { insights, currency, groupsMode });
 }
+
+test("group landing cards show all groups and members instead of redirecting to the remembered group", async ({ page }, testInfo) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page, true, "USD", "multiple");
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Your groups", exact: true })).toBeVisible();
+  const trip = page.getByRole("region", { name: "Offline trip", exact: true });
+  const household = page.getByRole("region", { name: "Household", exact: true });
+  await expect(trip.getByText("🏖️", { exact: true })).toBeVisible();
+  await expect(trip.getByRole("img", { name: "Test user", exact: true })).toBeVisible();
+  await expect(trip.getByRole("img", { name: "Blair", exact: true })).toContainText("B");
+  await expect(household.getByRole("img", { name: "Guest", exact: true })).toContainText("G");
+  await expect(trip.getByRole("link", { name: "Open group", exact: true })).toHaveAttribute("href", "/groups/trip");
+  await expect(household.getByRole("link", { name: "Open group", exact: true })).toContainText("->");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("group-cards.png"), fullPage: true, animations: "disabled" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("group-cards-dark.png"), fullPage: true, animations: "disabled" });
+  await trip.getByRole("link", { name: "Open group", exact: true }).click();
+  await expect(page).toHaveURL("/groups/trip");
+  await page.getByRole("button", { name: "Open Expense Splitter", exact: false }).click();
+  await expect(page).toHaveURL("/");
+  await expect(household).toBeVisible();
+});
+
+test("empty group landing keeps the overview and offers group creation", async ({ page }) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page, false, "USD", "empty");
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "No groups yet", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create new group", exact: true })).toHaveAttribute("href", "/groups/new");
+  await expect(page.getByRole("link", { name: "Open group", exact: true })).toHaveCount(0);
+});
+
+test("emoji picker searches, dismisses and saves full emoji sequences in group settings", async ({ page, context }, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("/groups/trip/edit");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  const trigger = page.getByRole("button", { name: "Choose group emoji", exact: true });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Choose group emoji", exact: true });
+  await expect(picker).toBeVisible();
+  await picker.getByLabel("Search emojis", { exact: true }).fill("family");
+  await expect(picker.locator("[data-epr-part=emoji]").filter({ hasText: "👨‍👩‍👧‍👦" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("emoji-picker.png"), fullPage: true, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText("T");
+  await trigger.click();
+  await picker.getByLabel("Search emojis", { exact: true }).fill("family");
+  const emojiButton = picker.locator("[data-epr-part=emoji]").filter({ hasText: "👨‍👩‍👧‍👦" });
+  await emojiButton.click();
+  await expect(picker).toBeHidden();
+  await expect(trigger).toContainText("👨‍👩‍👧‍👦");
+  await expect(page.getByRole("status").filter({ hasText: "pending change" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Update group", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Group updated" })).toBeVisible();
+  await page.reload();
+  await expect(trigger).toContainText("👨‍👩‍👧‍👦");
+  await page.getByRole("button", { name: "Category emoji: Travel", exact: true }).click();
+  const categoryPicker = page.getByRole("dialog", { name: "Category emoji: Travel", exact: true });
+  await categoryPicker.getByLabel("Search emojis", { exact: true }).fill("airplane");
+  await categoryPicker.locator("[data-epr-part=emoji]").first().click();
+  await expect(categoryPicker).toBeHidden();
+  const remove = page.getByRole("button", { name: "Remove Category emoji: Travel", exact: true });
+  await expect(remove).toBeVisible();
+  await page.reload();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test("report tabs and pie filters combine and reset on desktop and mobile", async ({ page }, testInfo) => {
   const errors: string[] = [];
@@ -135,6 +231,8 @@ test("installed app renders and persists edits after a real offline reload", asy
   // Enter the remembered-account UI while the browser can still download its app files.
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Your groups", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open group", exact: true }).click();
   await expect(page.getByRole("heading", { name: "T Offline trip" })).toBeAttached();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();

@@ -20,7 +20,7 @@ Open **Group settings**, select the columns you need, and choose **Save Columns*
 
 ## Add category and tag emojis
 
-In **Group settings**, use the category and tag emoji controls to make your labels easier to recognize. The names stay the same.
+In **Group settings**, choose **Choose emoji** or **Change emoji** beside a category or tag. Search or browse the picker and select an emoji to save it immediately. Use **Remove** to clear it. The names stay the same.
 
 ![Group settings for choosing columns and category or tag emojis](/screenshots/columns.png)
 

@@ -7,7 +7,7 @@ import GroupDashboardPage from "./pages/GroupDashboardPage";
 import GroupEditPage from "./pages/GroupEditPage";
 import GroupInviteConfirmPage from "./pages/GroupInviteConfirmPage";
 import HomePage from "./pages/HomePage";
-import HomeRedirectPage from "./pages/HomeRedirectPage";
+import GroupsPage from "./pages/GroupsPage";
 import PlatformInviteConfirmPage from "./pages/PlatformInviteConfirmPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -31,7 +31,7 @@ export default function App() {
         {/* Protected routes */}
         <Route element={<AuthGuard />}>
           <Route element={<ProtectedAppLayout />}>
-            <Route path="/" element={<HomeRedirectPage />} />
+            <Route path="/" element={<GroupsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/groups/new" element={<GroupCreatePage />} />
             <Route path="/groups/:groupId" element={<GroupDashboardPage />} />

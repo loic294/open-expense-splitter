@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApiCall } from "../api";
 import type { CategoryTagEmojiMap } from "../types";
+import EmojiPickerField from "./EmojiPickerField";
 
 export default function CategoryTagEmojiCard({
   groupId,
@@ -18,6 +19,7 @@ export default function CategoryTagEmojiCard({
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchEmojis = async () => {
@@ -27,6 +29,7 @@ export default function CategoryTagEmojiCard({
         setEmojiMap(map as CategoryTagEmojiMap);
       } catch (error) {
         console.error("Failed to fetch emojis", error);
+        setMessage("Could not load category and tag emojis. Reload to try again.");
       } finally {
         setLoading(false);
       }
@@ -40,6 +43,7 @@ export default function CategoryTagEmojiCard({
     name: string,
     emoji: string,
   ) => {
+    setMessage(null);
     if (!emoji.trim()) {
       // Delete emoji if empty
       try {
@@ -56,6 +60,7 @@ export default function CategoryTagEmojiCard({
         }));
       } catch (error) {
         console.error("Failed to delete emoji", error);
+        setMessage("Could not remove the emoji. Please try again.");
       } finally {
         setSaving(false);
       }
@@ -72,6 +77,7 @@ export default function CategoryTagEmojiCard({
         }));
       } catch (error) {
         console.error("Failed to save emoji", error);
+        setMessage("Could not save the emoji. Please try again.");
       } finally {
         setSaving(false);
       }
@@ -85,6 +91,11 @@ export default function CategoryTagEmojiCard({
         <p className="text-xs text-base-content/70">
           Assign emojis to categories and tags for quick visual identification.
         </p>
+        {message && (
+          <div role="alert" className="alert alert-error alert-soft">
+            {message}
+          </div>
+        )}
 
         {loading ? (
           <div className="flex justify-center py-6">
@@ -102,16 +113,14 @@ export default function CategoryTagEmojiCard({
                       key={`cat-${category}`}
                       className="flex items-center gap-2"
                     >
-                      <input
-                        type="text"
-                        maxLength={2}
-                        className="input input-sm w-12 text-center"
-                        placeholder="🏷️"
+                      <EmojiPickerField
+                        label={`Category emoji: ${category}`}
                         value={emojiMap.category[category] || ""}
-                        onChange={(e) =>
-                          saveEmoji("category", category, e.target.value)
+                        onChange={(emoji) =>
+                          void saveEmoji("category", category, emoji)
                         }
                         disabled={saving}
+                        clearable
                       />
                       <span className="text-sm truncate flex-1">
                         {category}
@@ -133,14 +142,12 @@ export default function CategoryTagEmojiCard({
                 <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
                   {tags.map((tag) => (
                     <div key={`tag-${tag}`} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        maxLength={2}
-                        className="input input-sm w-12 text-center"
-                        placeholder="🏷️"
+                      <EmojiPickerField
+                        label={`Tag emoji: ${tag}`}
                         value={emojiMap.tag[tag] || ""}
-                        onChange={(e) => saveEmoji("tag", tag, e.target.value)}
+                        onChange={(emoji) => void saveEmoji("tag", tag, emoji)}
                         disabled={saving}
+                        clearable
                       />
                       <span className="text-sm truncate flex-1">{tag}</span>
                     </div>

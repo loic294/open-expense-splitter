@@ -6,7 +6,7 @@ Open Expense Splitter keeps a list of shared expenses and works out who owes who
 
 1. [Open the app](https://open-expense-splitter.loicba.me) and choose **Login with Auth0**. Auth0 is the sign-in service; use the same sign-in method each time.
 2. Open **Profile** and choose the display name other members should see.
-3. Choose **Create group**. Add a name, an emoji, and the people sharing costs.
+3. On **Your groups**, choose **Create new group**. Add a name, choose an emoji from the picker, and add the people sharing costs.
 4. Open the group and choose **New expense**. Enter what you bought, the amount, and who paid.
 5. Check **Group summary** to see the total and each person's balance.
 

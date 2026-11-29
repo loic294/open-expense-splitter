@@ -2,9 +2,13 @@
 
 A group keeps one set of shared expenses together. Members can see that group's expenses and balances.
 
+## Open a group
+
+After signing in, **Your groups** lists your groups as cards with their names, emojis, and member thumbnails. Choose **Open group ->** to view a group's expenses. Select the app logo or **All groups** in the group menu to return to this page.
+
 ## Create a group
 
-Choose **Create group**, enter a name and emoji, and add people in one of three ways:
+Choose **Create new group**, enter a name, choose an emoji, and add people in one of three ways:
 
 - **Known contacts:** select someone you have already connected with.
 - **Invite by email:** enter an address and choose **Add invite**.
@@ -27,5 +31,7 @@ Once the person becomes a known contact, open **Group settings** and find **Repl
 ## Change the group
 
 Use **Group settings** to update its name, emoji, or members. If you cannot see or use the editing controls, ask the group owner to make the change.
+
+Choose **Change emoji** to open the searchable picker, browse its categories, or select a skin tone. Selecting an emoji updates the form; choose **Update group** to save it.
 
 Creating groups, inviting people, and changing membership require an internet connection. [Sync pending offline changes](./offline.md) first.

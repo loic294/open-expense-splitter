@@ -28,6 +28,7 @@ interface AppDataContextValue {
   platformInvites: ContactInvite[];
   availableUsers: GroupMember[];
   loadingGroups: boolean;
+  groupsError: string | null;
   profile: ProfileForm;
   loadingProfile: boolean;
   refreshContacts: () => Promise<GroupMember[]>;
@@ -91,6 +92,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [platformInvites, setPlatformInvites] = useState<ContactInvite[]>([]);
   const [availableUsers, setAvailableUsers] = useState<GroupMember[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
+  const [groupsError, setGroupsError] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileForm>(defaultProfile);
   const [loadingProfile, setLoadingProfile] = useState(false);
 
@@ -139,12 +141,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const refreshGroups = useCallback(async () => {
     try {
       setLoadingGroups(true);
+      setGroupsError(null);
       const groupData = await apiCall("/api/groups");
       const nextGroups = (groupData.batches || []) as Group[];
       setGroups(nextGroups);
       return nextGroups;
     } catch (error) {
       console.error("Failed to fetch groups:", error);
+      setGroupsError("Could not load your groups. Please try again.");
       return [];
     } finally {
       setLoadingGroups(false);
@@ -353,6 +357,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       platformInvites,
       availableUsers,
       loadingGroups,
+      groupsError,
       profile,
       loadingProfile,
       refreshContacts,
@@ -377,6 +382,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       platformInvites,
       availableUsers,
       loadingGroups,
+      groupsError,
       profile,
       loadingProfile,
       refreshContacts,

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { GroupForm, GroupMember, TemporaryMemberInput } from "../types";
 import { memberName } from "../utils/spending";
+import EmojiPickerField from "./EmojiPickerField";
 
 interface GroupFormCardProps {
   title: string;
@@ -119,15 +120,13 @@ export default function GroupFormCard({
 
           <fieldset className="fieldset">
             <legend className="fieldset-legend">Emoji</legend>
-            <input
-              className="input input-sm w-full"
+            <EmojiPickerField
+              label="Choose group emoji"
               value={form.emoji}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, emoji: event.target.value }))
+              onChange={(emoji) =>
+                setForm((prev) => ({ ...prev, emoji }))
               }
-              placeholder="🏖️"
-              maxLength={4}
-              required
+              disabled={saving}
             />
           </fieldset>
 
