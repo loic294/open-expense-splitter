@@ -1,4 +1,4 @@
-import { ApiClient } from "@auth0/auth0-api-js";
+import { ApiClient, TokenExchangeError } from "@auth0/auth0-api-js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
@@ -7,6 +7,12 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { McpConfig } from "./config";
 import { createToolsServer, MCP_TOOL_SCOPES } from "./tools";
 import type { HonoCtx } from "../app/types";
+
+const OAUTH_ERROR_CODES = new Set([
+  "invalid_request", "invalid_client", "invalid_grant", "invalid_scope", "invalid_target",
+  "unauthorized_client", "unsupported_grant_type", "access_denied", "consent_required",
+  "login_required", "interaction_required", "server_error", "temporarily_unavailable",
+]);
 
 export function createMcpRouter(
   config: McpConfig,
@@ -93,6 +99,7 @@ export function createMcpRouter(
         const exchanged = await auth0.getTokenOnBehalfOf(token, {
           audience: config.apiAudience, scope: requiredScope,
         });
+        phase = "OBO scope verification";
         if (!exchanged.accessToken || !exchanged.grantedScopes.includes(requiredScope)) {
           throw new Error("Auth0 did not grant the requested downstream scope");
         }
@@ -106,8 +113,26 @@ export function createMcpRouter(
         const output = { status: response.status, data: result };
         return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output, ...(!response.ok ? { isError: true } : {}) };
       } catch (error) {
-        console.error(`[mcp:${requestId}] ${method} ${path}: ${phase} failed`, error instanceof Error ? error.name : "Unknown error");
-        return { isError: true, content: [{ type: "text", text: "Unable to authorize or complete the expense API request. No API-key fallback was attempted." }] };
+        const providerCode = error instanceof TokenExchangeError ? error.cause?.error : undefined;
+        const status = error instanceof TokenExchangeError ? error.statusCode : undefined;
+        const diagnostic = {
+          code: phase === "OBO exchange" ? "auth0_exchange_failed" :
+            phase === "OBO scope verification" ? "downstream_scope_missing" : "downstream_api_failed",
+          phase, requestId,
+          ...(providerCode && OAUTH_ERROR_CODES.has(providerCode) ? { oauthError: providerCode } : {}),
+          ...(typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? { httpStatus: status } : {}),
+        };
+        console.error(`[mcp:${requestId}] ${method} ${path}: ${phase} failed`, error instanceof Error ? error.name : "Unknown error", diagnostic);
+        const details = [
+          `Failure stage: ${phase}.`,
+          ...(diagnostic.oauthError ? [`OAuth error: ${diagnostic.oauthError}.`] : []),
+          ...(diagnostic.httpStatus ? [`HTTP status: ${diagnostic.httpStatus}.`] : []),
+          `Reference: ${requestId}.`,
+        ].join(" ");
+        return {
+          isError: true, structuredContent: { error: diagnostic },
+          content: [{ type: "text", text: `Unable to authorize or complete the expense API request. No API-key fallback was attempted. ${details}` }],
+        };
       }
     };
     const server = createToolsServer(scopes, callApi);

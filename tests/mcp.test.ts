@@ -51,6 +51,7 @@ async function fixture(serverUrl = "https://expenses.test/mcp") {
       .setIssuer(issuer).setAudience(audience).setIssuedAt().setExpirationTime(expiry).sign(keys.privateKey);
   const exchanges: URLSearchParams[] = [];
   let failExchange = false;
+  let exchangeError = "invalid_grant";
   let grantScope: string | undefined;
   const upstreamTokens: string[] = [];
   const api = createApiApp({
@@ -86,7 +87,10 @@ async function fixture(serverUrl = "https://expenses.test/mcp") {
       if (url.endsWith("/oauth/token")) {
         const params = new URLSearchParams(String(init?.body));
         exchanges.push(params);
-        if (failExchange) return Response.json({ error: "invalid_grant" }, { status: 400 });
+        if (failExchange) return Response.json({
+          error: exchangeError,
+          error_description: `Private provider diagnostic: ${params.get("subject_token")}`,
+        }, { status: 400, headers: { "X-Private-Diagnostic": "must-not-expose" } });
         const sub = decodeJwt(params.get("subject_token")!).sub!;
         const scope = grantScope ?? params.get("scope")!;
         return Response.json({
@@ -119,7 +123,7 @@ async function fixture(serverUrl = "https://expenses.test/mcp") {
   };
   return {
     db, api, app, config, sign, request, call, exchanges, upstreamTokens,
-    failExchange: () => { failExchange = true; },
+    failExchange: (code = "invalid_grant") => { failExchange = true; exchangeError = code; },
     grantScope: (scope: string) => { grantScope = scope; },
   };
 }
@@ -227,14 +231,32 @@ test("write tools create and partially update groups and expenses without removi
   } finally { f.db.close(); }
 });
 
-test("OBO failures and insufficient grants produce tool errors with no fallback API calls", async () => {
-  for (const failure of ["exchange", "scope"]) {
+test("OBO failures expose safe diagnostic codes and request IDs without tokens or fallback API calls", async (t) => {
+  const logs: unknown[][] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => { logs.push(args); });
+  for (const failure of ["exchange", "scope", "unsafe-code"]) {
     const f = await fixture();
     try {
       if (failure === "exchange") f.failExchange();
+      else if (failure === "unsafe-code") f.failExchange("must-not-expose-provider-value");
       else f.grantScope("");
-      const result = await f.call("list_groups", {});
+      const token = await f.sign();
+      const result = await f.call("list_groups", {}, token);
       assert.equal(result.message.result.isError, true);
+      const error = result.message.result.structuredContent.error;
+      assert.equal(error.requestId, result.response.headers.get("X-Request-ID"));
+      assert.equal(error.phase, failure === "scope" ? "OBO scope verification" : "OBO exchange");
+      if (failure === "exchange") {
+        assert.equal(error.oauthError, "invalid_grant");
+        assert.equal(error.httpStatus, 400);
+        assert.match(result.message.result.content[0].text, /invalid_grant/);
+      } else if (failure === "unsafe-code") {
+        assert.equal(error.oauthError, undefined);
+      }
+      const diagnostics = JSON.stringify({ message: result.message, logs });
+      assert.equal(diagnostics.includes(token), false);
+      assert.equal(diagnostics.includes("Private provider diagnostic"), false);
+      assert.equal(diagnostics.includes("must-not-expose"), false);
       assert.equal(f.upstreamTokens.length, 0);
     } finally { f.db.close(); }
   }

@@ -65,4 +65,8 @@ Cloud-hosted assistants cannot reach your computer's `localhost`. Public connect
 
 Check the exact MCP address, the two different API identifiers, delegated permissions, and callback URLs. If a browser origin is rejected, add its exact origin to `MCP_ALLOWED_ORIGINS`; do not use a wildcard.
 
+If the connector loads but tool calls fail, inspect the tool error's **failure stage**, **OAuth error**, **HTTP status** (when available), and **reference**. The same reference appears in Worker logs. An **OBO exchange** failure means the connector token passed the MCP checks, but Auth0 rejected the downstream exchange; reconnecting alone may not fix it. Check the linked application's credentials, token-exchange configuration, downstream user grant, and the user's downstream permissions.
+
+Diagnostics intentionally omit provider descriptions, response bodies, headers, tokens, and secrets. Share only the safe error code, stage, status, and reference when troubleshooting.
+
 To disable MCP, remove `MCP_SERVER_URL` and the MCP client credentials and redeploy. Do not switch to a shared bearer token as a workaround.
