@@ -159,6 +159,35 @@ test("empty group landing keeps the overview and offers group creation", async (
   await expect(page.getByRole("link", { name: "Open", exact: true })).toHaveCount(0);
 });
 
+test("homepage cards remain mounted during repeated background data refreshes", async ({ page }) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page, false, "USD", "multiple");
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.reload();
+  const card = page.getByRole("region", { name: "Offline trip", exact: true });
+  await expect(card).toBeVisible();
+  const result = await card.evaluate(async (originalCard) => {
+    let removals = 0;
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const removed of record.removedNodes) {
+          if (removed === originalCard || removed.contains(originalCard)) removals++;
+        }
+      }
+    });
+    observer.observe(document.getElementById("main-content")!, { childList: true, subtree: true });
+    for (let index = 0; index < 3; index++) {
+      window.dispatchEvent(new Event("expense-splitter:offline-refreshed"));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    observer.disconnect();
+    return { removals, stillMounted: originalCard.isConnected };
+  });
+  expect(result).toEqual({ removals: 0, stillMounted: true });
+  await expect(card).toBeVisible();
+});
+
 test("emoji picker searches, dismisses and saves full emoji sequences in group settings", async ({ page, context }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

@@ -10,6 +10,8 @@ Hover over a member thumbnail to see their name in a tooltip.
 
 You can also open a group by selecting its title, which is underlined only on hover.
 
+Existing cards stay visible while the app refreshes group data in the background.
+
 ## Create a group
 
 Choose **Create new group**, enter a name, choose an emoji, and add people in one of three ways:

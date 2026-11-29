@@ -37,7 +37,7 @@ export default function GroupsPage() {
         </div>
       )}
 
-      {loadingGroups ? (
+      {loadingGroups && groups.length === 0 ? (
         <div role="status" className="flex justify-center py-12">
           <span className="loading loading-spinner" aria-hidden="true" />
           <span className="sr-only">Loading groups...</span>
