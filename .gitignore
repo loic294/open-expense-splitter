@@ -31,3 +31,7 @@ yarn-error.log*
 # Browser test output
 test-results/
 playwright-report/
+
+# Generated documentation
+docs/.vitepress/cache/
+client/public/docs/

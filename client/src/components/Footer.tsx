@@ -9,6 +9,9 @@ export default function Footer({ center = false }: { center?: boolean }) {
         aria-label="Footer navigation"
         className={`flex flex-wrap ${center ? "justify-center w-full" : "justify-start"} gap-4 text-sm`}
       >
+        <a href="/docs/" className="link link-hover">
+          Help
+        </a>
         <Link to="/terms" className="link link-hover">
           Terms of Service
         </Link>

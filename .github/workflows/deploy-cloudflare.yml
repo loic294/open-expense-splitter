@@ -172,7 +172,6 @@ jobs:
           node-version: "20"
 
       - name: Install dependencies
-        working-directory: client
         run: npm install
 
       - name: Inject Pages URL into static headers

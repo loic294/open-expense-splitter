@@ -4,6 +4,12 @@ A full-stack application for tracking and splitting spending across groups. Buil
 
 <img width="5088" height="3648" alt="image" src="https://github.com/user-attachments/assets/6395598f-fe26-4674-979f-283aeb211fb7" />
 
+## Help and development documentation
+
+Visit [the documentation website](https://open-expense-splitter.loicba.me/docs/) for plain-language feature guides, support, local setup, separate deployment guides, and MCP setup.
+
+Run `npm run docs:dev` to edit the VitePress site. Client production builds and frontend Docker images include it at `/docs/`. See [updating the documentation](docs/development/documentation.md) for builds and screenshot capture.
+
 ## Features
 
 - 🔐 **User Authentication** - Secure login via Auth0

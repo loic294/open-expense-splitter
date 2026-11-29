@@ -1,0 +1,31 @@
+# Groups & invitations
+
+A group keeps one set of shared expenses together. Members can see that group's expenses and balances.
+
+## Create a group
+
+Choose **Create group**, enter a name and emoji, and add people in one of three ways:
+
+- **Known contacts:** select someone you have already connected with.
+- **Invite by email:** enter an address and choose **Add invite**.
+- **Temporary members:** add a name for someone who does not have an account yet.
+
+Save the group. Copy any generated invitation links and send them yourself; adding an email does not automatically send an email.
+
+![The group settings form with contacts, email invitations, and temporary members](/screenshots/group-settings.png)
+
+## Invite someone later
+
+Open the group and choose **Group settings**. Add an email, save with **Update group**, then use **Copy link** under **Generated invite links**.
+
+Ask the person to open the link, sign in, and confirm. An email-locked invitation needs the matching email address.
+
+## Replace a temporary member
+
+Once the person becomes a known contact, open **Group settings** and find **Replace temporary members**. Select the contact and confirm the replacement. Their past expenses carry over, rather than starting a second balance.
+
+## Change the group
+
+Use **Group settings** to update its name, emoji, or members. If you cannot see or use the editing controls, ask the group owner to make the change.
+
+Creating groups, inviting people, and changing membership require an internet connection. [Sync pending offline changes](./offline.md) first.

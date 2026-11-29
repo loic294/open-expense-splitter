@@ -1,0 +1,63 @@
+import { test, expect } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+
+const pages = [
+  "index.md",
+  ...["help", "development"].flatMap((section) =>
+    readdirSync(`docs/${section}`).filter((file) => file.endsWith(".md")).map((file) => `${section}/${file}`)),
+];
+
+test("every guide and its internal links and screenshots are served as documentation", async ({ page, request }) => {
+  for (const file of pages) {
+    const route = `/docs/${file.replace(/index\.md$/, "").replace(/\.md$/, ".html")}`;
+    const response = await page.goto(route);
+    expect(response?.status(), route).toBe(200);
+    const title = readFileSync(`docs/${file}`, "utf8").match(/^# (.+)$/m)?.[1];
+    await expect(page.locator("main h1")).toHaveText(title!);
+    const targets = await page.locator("main a[href], main img[src]").evaluateAll((elements) =>
+      elements.map((element) => element instanceof HTMLAnchorElement ? element.href : (element as HTMLImageElement).src));
+    for (const target of new Set(targets)) {
+      const url = new URL(target);
+      if (url.origin !== new URL(page.url()).origin || !url.pathname.startsWith("/docs/")) continue;
+      const asset = await request.get(url.href);
+      expect(asset.status(), url.href).toBe(200);
+      if (!/\.(png|svg)$/.test(url.pathname)) expect(await asset.text(), url.href).toContain("VPContent");
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route).toBe(true);
+  }
+});
+
+test("Help and Development navigation and local search work without sign-in", async ({ page }, testInfo) => {
+  await page.goto("/docs/");
+  await page.getByRole("button", { name: "Search", exact: false }).first().click();
+  const search = page.getByRole("searchbox");
+  await search.fill("reimbursements");
+  await expect(page.locator(".VPLocalSearchBox")).toContainText("Balances");
+  await page.keyboard.press("Escape");
+  await page.goto("/docs/development/");
+  await expect(page.locator("main h1")).toHaveText("Development");
+  await page.screenshot({ path: testInfo.outputPath("development.png"), fullPage: true });
+  await page.goto("/docs/help/getting-started.html");
+  await expect(page.locator("main h1")).toHaveText("Getting started");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("help-dark.png"), fullPage: true });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.screenshot({ path: testInfo.outputPath("help-light.png"), fullPage: true });
+});
+
+test("the app service worker does not replace documentation with the app", async ({ page }) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.goto("/docs/help/support.html");
+  await expect(page.locator("main h1")).toHaveText("Support & troubleshooting");
+  await page.reload();
+  await expect(page.locator("main h1")).toHaveText("Support & troubleshooting");
+  const cachedDocs = await page.evaluate(async () => {
+    const entries = await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()));
+    return entries.flat().filter((request) => new URL(request.url).pathname.startsWith("/docs/")).length;
+  });
+  expect(cachedDocs).toBe(0);
+});

@@ -31,7 +31,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,svg,ico,woff2}"],
+        globIgnores: ["docs/**"],
         navigateFallbackDenylist: [
+          /^\/docs(?:\/|$)/,
           /^\/api(?:\/|$)/,
           /^\/\.well-known\/oauth-protected-resource(?:\/|$)/,
         ],

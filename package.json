@@ -5,9 +5,15 @@
   "private": true,
   "workspaces": [
     "client",
-    "server"
+    "server",
+    "docs"
   ],
   "scripts": {
+    "docs:dev": "npm run dev --workspace=docs",
+    "docs:build": "npm run build --workspace=docs",
+    "docs:preview": "npm run preview --workspace=docs",
+    "docs:screenshots": "playwright test --config=tests/docs.config.ts --project=screenshots",
+    "test:docs": "npm run docs:build && playwright test --config=tests/docs.config.ts --project=desktop --project=mobile",
     "test": "tsx --test tests/*.test.ts",
     "test:pwa": "playwright test --config=tests/pwa.config.ts",
     "dev": "docker compose up",
