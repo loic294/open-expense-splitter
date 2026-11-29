@@ -70,6 +70,20 @@ test("group landing cards show all groups and members instead of redirecting to 
   await expect(trip.getByRole("img", { name: "Test user", exact: true })).toBeVisible();
   await expect(trip.getByRole("img", { name: "Blair", exact: true })).toContainText("B");
   await expect(household.getByRole("img", { name: "Guest", exact: true })).toContainText("G");
+  for (const name of ["Test user", "Blair"]) {
+    const member = trip.locator(".tooltip").filter({
+      has: page.getByRole("img", { name, exact: true }),
+    });
+    await expect(member).toHaveAttribute("data-tip", name);
+    await member.hover();
+    await expect.poll(() => member.evaluate((element) =>
+      getComputedStyle(element, "::before").opacity,
+    )).toBe("1");
+    expect(await member.evaluate((element) =>
+      getComputedStyle(element, "::before").content,
+    )).toBe(`"${name}"`);
+  }
+  await page.getByRole("heading", { name: "Your groups", exact: true }).hover();
   await expect(trip.getByRole("link", { name: "Open group", exact: true })).toHaveAttribute("href", "/groups/trip");
   const openGroup = household.getByRole("link", { name: "Open group", exact: true });
   await expect(openGroup).toHaveClass(/\bbtn-ghost\b/);

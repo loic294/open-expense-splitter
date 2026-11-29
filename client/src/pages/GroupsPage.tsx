@@ -68,26 +68,28 @@ export default function GroupsPage() {
                     {group.members.map((member) => (
                       <li
                         key={member.id}
-                        className="avatar avatar-placeholder"
-                        title={memberName(member)}
+                        className="tooltip"
+                        data-tip={memberName(member)}
                       >
-                        <div className="w-9 rounded-full bg-base-200 text-base-content/70">
-                          {member.picture ? (
-                            <img
-                              src={member.picture}
-                              alt={memberName(member)}
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                            />
-                          ) : (
-                            <span
-                              role="img"
-                              aria-label={memberName(member)}
-                              className="text-xs font-medium"
-                            >
-                              {memberName(member).trim()[0]?.toUpperCase() || "U"}
-                            </span>
-                          )}
+                        <div className="avatar avatar-placeholder">
+                          <div className="w-9 rounded-full bg-base-200 text-base-content/70">
+                            {member.picture ? (
+                              <img
+                                src={member.picture}
+                                alt={memberName(member)}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <span
+                                role="img"
+                                aria-label={memberName(member)}
+                                className="text-xs font-medium"
+                              >
+                                {memberName(member).trim()[0]?.toUpperCase() || "U"}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </li>
                     ))}
