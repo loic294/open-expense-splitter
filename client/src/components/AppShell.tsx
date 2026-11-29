@@ -53,7 +53,7 @@ export default function AppShell() {
           <div className="w-full flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              className="flex min-w-0 items-center gap-2 text-sm md:text-lg font-semibold"
+              className="flex min-w-0 items-center gap-2 text-sm md:text-lg font-semibold cursor-pointer"
               onClick={() => {
                 closeDropdowns();
                 navigate("/");
