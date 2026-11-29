@@ -23,9 +23,9 @@ This setup has more steps than ordinary web sign-in. Follow [Auth0's guide for c
 1. In tenant **Settings > Advanced**, enable **Resource Parameter Compatibility Profile** and **Include Issuer in Authorization Responses**. Confirm that your tenant supports the on-behalf-of feature.
 2. Create an API whose identifier exactly matches your MCP address. Add `expenses:read` and `expenses:write`, enable consent, and authorize intended users.
 3. Create the linked application following Auth0's guide: `app_type: "resource_server"`, `resource_server_identifier` equal to the MCP URL, and `token_exchange.allow_any_profile_of_type: ["on_behalf_of_token_exchange"]`. This application lets the MCP server act as the signed-in user; it is **not** the website's SPA application.
-4. Create or configure the downstream expense API with a **different identifier**, such as `https://app.example.com/api`, and the same read/write permissions.
+4. Create or configure the downstream expense API with a **different identifier**, such as `https://app.example.com/api`, and the same read/write permissions. On the downstream API only, enable **Allow Skipping User Consent for Verifiable First-Party Clients**, which Auth0 requires for OBO. Keep this setting disabled on the MCP API so connector consent is still required.
 5. Grant the linked application **user-delegated** access to the downstream API. Do not use a machine-to-machine grant.
-6. Create a separate sign-in application for each assistant you connect. Use Authorization Code with **PKCE S256** and register the client's exact callback URLs.
+6. For Claude and ChatGPT, prefer [published client identities (CIMD)](./mcp-cimd.md) when your tenant supports dynamic CIMD. This lets users connect without entering client credentials. For other clients or a compatibility fallback, create separate sign-in applications with Authorization Code, **PKCE S256**, and exact callback URLs.
 
 For native clients, use public applications without a secret. If refresh tokens are needed, enable the refresh-token grant, offline access, and rotation.
 
@@ -66,6 +66,8 @@ Cloud-hosted assistants cannot reach your computer's `localhost`. Public connect
 Check the exact MCP address, the two different API identifiers, delegated permissions, and callback URLs. If a browser origin is rejected, add its exact origin to `MCP_ALLOWED_ORIGINS`; do not use a wildcard.
 
 If the connector loads but tool calls fail, inspect the tool error's **failure stage**, **OAuth error**, **HTTP status** (when available), and **reference**. The same reference appears in Worker logs. An **OBO exchange** failure means the connector token passed the MCP checks, but Auth0 rejected the downstream exchange; reconnecting alone may not fix it. Check the linked application's credentials, token-exchange configuration, downstream user grant, and the user's downstream permissions.
+
+An Auth0 log saying **The API must have "Allow Skipping User Consent for Verifiable First-Party Clients" enabled** requires enabling that setting on the downstream API, not on the MCP API. This does not replace user permissions or per-application grants.
 
 Diagnostics intentionally omit provider descriptions, response bodies, headers, tokens, and secrets. Share only the safe error code, stage, status, and reference when troubleshooting.
 
