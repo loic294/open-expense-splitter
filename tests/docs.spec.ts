@@ -28,7 +28,13 @@ test("every guide and its internal links and screenshots are served as documenta
 });
 
 test("Help and Development navigation and local search work without sign-in", async ({ page }, testInfo) => {
+  const signInRequests: string[] = [];
+  await page.route("**/*.auth0.com/**", (route) => {
+    signInRequests.push(route.request().url());
+    return route.abort();
+  });
   await page.goto("/docs/");
+  await expect(page.locator(".VPNavBarTitle")).toHaveText("Open Expense Splitter Docs");
   await page.getByRole("button", { name: "Search", exact: false }).first().click();
   const search = page.getByRole("searchbox");
   await search.fill("reimbursements");
@@ -43,6 +49,7 @@ test("Help and Development navigation and local search work without sign-in", as
   await page.screenshot({ path: testInfo.outputPath("help-dark.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "light" });
   await page.screenshot({ path: testInfo.outputPath("help-light.png"), fullPage: true });
+  expect(signInRequests).toEqual([]);
 });
 
 test("the app service worker does not replace documentation with the app", async ({ page }) => {

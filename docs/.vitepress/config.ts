@@ -1,14 +1,14 @@
 import { defineConfig } from "vitepress";
 
 export default defineConfig({
-  title: "Open Expense Splitter",
+  title: "Open Expense Splitter Docs",
   description: "Help with shared expenses, and a guide to running your own app.",
   base: "/docs/",
   outDir: "../client/public/docs",
   head: [["link", { rel: "icon", href: "/favicon.png" }]],
   themeConfig: {
     logo: "/logo.svg",
-    siteTitle: "Help & Development",
+    siteTitle: "Open Expense Splitter Docs",
     nav: [
       { text: "Help", link: "/help/getting-started", activeMatch: "/help/" },
       { text: "Development", link: "/development/", activeMatch: "/development/" },
