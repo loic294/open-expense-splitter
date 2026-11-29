@@ -15,7 +15,7 @@ import { buildGroupExpenseSummary, normalizeTransaction } from "../client/src/ut
 import type { Spending } from "../server/src/app/db/spendings";
 import { onRequest as pagesRequest } from "../client/functions/_middleware";
 
-async function fixture(serverUrl = "https://expenses.test/mcp") {
+async function fixture(serverUrl = "https://expenses.test/mcp", apiResponse?: unknown) {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   for (const name of readdirSync(new URL("../server/migrations/", import.meta.url)).sort()) {
@@ -104,7 +104,7 @@ async function fixture(serverUrl = "https://expenses.test/mcp") {
   });
   const router = createMcpRouter(config, async (request) => {
     upstreamTokens.push(request.headers.get("Authorization")!);
-    return api.fetch(request);
+    return apiResponse === undefined ? api.fetch(request) : Response.json(apiResponse);
   }, auth0);
   const app = new Hono().route("/", router);
   const request = (method: string, token?: string, params?: unknown, headers: Record<string, string> = {}) =>
@@ -228,6 +228,70 @@ test("write tools create and partially update groups and expenses without removi
     assert.equal(badSplit.message.result.structuredContent.status, 400);
     const notOwner = await f.call("update_group", { groupId: "trip", name: "No" }, await f.sign("bob"));
     assert.equal(notOwner.message.result.structuredContent.status, 403);
+  } finally { f.db.close(); }
+});
+
+test("MCP and delegated API responses omit profile photos without losing groups or web avatars", async () => {
+  const f = await fixture();
+  try {
+    const picture = `data:image/png;base64,${"A".repeat(512000)}`;
+    f.db.prepare("UPDATE users SET picture = ?").run(picture);
+    f.db.exec(`
+      INSERT INTO batches (id, owner_id, name) VALUES ('second', 'user_alice', 'Second trip');
+      INSERT INTO batch_members (id, batch_id, user_id) VALUES
+        ('alice-second', 'second', 'user_alice'), ('bob-second', 'second', 'user_bob');
+    `);
+    const apiToken = await f.sign("alice", f.config.apiAudience);
+    for (const path of ["/api/me", "/api/contacts", "/api/groups"]) {
+      const response = await f.api.request(`https://expenses.test${path}`, {
+        headers: { Authorization: `Bearer ${apiToken}`, Origin: "https://app.test", "X-Request-ID": "photo-test" },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("X-Request-ID"), "photo-test");
+      assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://app.test");
+      const text = await response.text();
+      assert.ok(!text.includes('"picture":'), "Delegated API responses must omit the picture field");
+      assert.ok(Buffer.byteLength(text) < 10000, `${path} must not contain embedded image data`);
+    }
+    for (const name of ["get_profile", "list_contacts", "list_groups", "create_group"]) {
+      const result = await f.call(name, name === "create_group" ? { name: "New trip", memberIds: ["user_bob"] } : {});
+      const output = result.message.result;
+      assert.equal(output.structuredContent.status, name === "create_group" ? 201 : 200);
+      assert.ok(!JSON.stringify(output).includes('"picture":'));
+      assert.ok(Buffer.byteLength(JSON.stringify(output)) < 10000);
+      assert.deepEqual(JSON.parse(output.content[0].text), output.structuredContent);
+      if (name === "list_groups") {
+        assert.deepEqual(new Set(output.structuredContent.data.batches.map((group: { id: string }) => group.id)),
+          new Set(["trip", "second"]));
+        for (const group of output.structuredContent.data.batches) {
+          assert.deepEqual(new Set(group.members.map((member: { id: string }) => member.id)),
+            new Set(["user_alice", "user_bob"]));
+        }
+      }
+    }
+    const webToken = await f.sign("alice", "spa-client");
+    const webGroups = await f.api.request("https://expenses.test/api/groups", {
+      headers: { Authorization: `Bearer ${webToken}` },
+    });
+    assert.equal(webGroups.status, 200);
+    const webData = await webGroups.json();
+    assert.equal(webData.batches[0].members[0].picture, picture);
+    assert.equal(f.db.prepare("SELECT picture FROM users WHERE id = 'user_alice'").get().picture, picture);
+  } finally { f.db.close(); }
+});
+
+test("MCP also omits nested pictures from downstream APIs without response filtering", async () => {
+  const f = await fixture(undefined, {
+    users: [{ id: "user_alice", picture: "data:image/png;base64,AAAA" }],
+    nested: { picture: "https://images.example.test/avatar.png", name: "Keep this" },
+    picture: null, label: "picture is ordinary text",
+  });
+  try {
+    const { message } = await f.call("get_profile", {});
+    assert.deepEqual(message.result.structuredContent.data, {
+      users: [{ id: "user_alice" }], nested: { name: "Keep this" }, label: "picture is ordinary text",
+    });
+    assert.deepEqual(JSON.parse(message.result.content[0].text), message.result.structuredContent);
   } finally { f.db.close(); }
 });
 

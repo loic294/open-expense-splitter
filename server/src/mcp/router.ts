@@ -7,6 +7,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { McpConfig } from "./config";
 import { createToolsServer, MCP_TOOL_SCOPES } from "./tools";
 import type { HonoCtx } from "../app/types";
+import { withoutProfilePictures } from "../app/utils/profilePictures";
 
 const OAUTH_ERROR_CODES = new Set([
   "invalid_request", "invalid_client", "invalid_grant", "invalid_scope", "invalid_target",
@@ -109,7 +110,7 @@ export function createMcpRouter(
           headers: { Authorization: `Bearer ${exchanged.accessToken}`, "Content-Type": "application/json", "X-Request-ID": requestId },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         }));
-        const result: unknown = await response.json();
+        const result = withoutProfilePictures(await response.json());
         const output = { status: response.status, data: result };
         return { content: [{ type: "text", text: JSON.stringify(output) }], structuredContent: output, ...(!response.ok ? { isError: true } : {}) };
       } catch (error) {
