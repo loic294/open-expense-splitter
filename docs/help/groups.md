@@ -32,7 +32,7 @@ Once the person becomes a known contact, open **Group settings** and find **Repl
 
 ## Change the group
 
-Use **Group settings** to update its name, emoji, or members. If you cannot see or use the editing controls, ask the group owner to make the change.
+Use **Group settings**, beside the **Group summary** and **Report insights** tabs, to update its name, emoji, or members. If you cannot see or use the editing controls, ask the group owner to make the change.
 
 Choose **Change emoji** to open the searchable picker, browse its categories, or select a skin tone. Selecting an emoji updates the form; choose **Update group** to save it.
 

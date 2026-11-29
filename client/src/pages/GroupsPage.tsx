@@ -62,8 +62,8 @@ export default function GroupsPage() {
                     {group.name}
                   </h2>
                 </div>
-                <div className="mt-auto space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="mt-auto flex items-end justify-between gap-2">
+                  <div className="space-y-2">
                     <ul
                       aria-label="Group members"
                       className="flex shrink-0 items-center"
@@ -109,18 +109,18 @@ export default function GroupsPage() {
                         </li>
                       )}
                     </ul>
-                    <Link
-                      to={`/groups/${group.id}`}
-                      className="btn btn-ghost btn-sm w-fit shrink-0 px-2"
-                      onClick={() => rememberGroupId(group.id)}
-                    >
-                      Open <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
+                    <p className="text-xs text-base-content/60">
+                      {group.members.length}{" "}
+                      {group.members.length === 1 ? "member" : "members"}
+                    </p>
                   </div>
-                  <p className="text-xs text-base-content/60">
-                    {group.members.length}{" "}
-                    {group.members.length === 1 ? "member" : "members"}
-                  </p>
+                  <Link
+                    to={`/groups/${group.id}`}
+                    className="btn btn-ghost btn-sm w-fit shrink-0 px-2"
+                    onClick={() => rememberGroupId(group.id)}
+                  >
+                    Open <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
                 </div>
               </div>
             </section>

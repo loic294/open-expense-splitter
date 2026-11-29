@@ -60,7 +60,7 @@ async function seedOfflineAccount(page: Page, insights = false, currency = "USD"
 }
 
 for (const memberCount of [4, 7]) {
-  test(`group cards cap avatars at four and keep Open inline with ${memberCount} members`, async ({ page }, testInfo) => {
+  test(`group cards cap avatars at four and bottom-align Open with ${memberCount} members`, async ({ page }, testInfo) => {
     await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
     await page.goto("/");
     await seedOfflineAccount(page, false, "USD", "single", memberCount);
@@ -78,10 +78,11 @@ for (const memberCount of [4, 7]) {
     for (const width of [320, 390, 640, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       const memberBounds = await members.boundingBox();
+      const memberBlockBounds = await members.locator("..").boundingBox();
       const buttonBounds = await open.boundingBox();
       expect(Math.abs(
-        memberBounds!.y + memberBounds!.height / 2 -
-        (buttonBounds!.y + buttonBounds!.height / 2),
+        memberBlockBounds!.y + memberBlockBounds!.height -
+        (buttonBounds!.y + buttonBounds!.height),
       )).toBeLessThan(1);
       expect(memberBounds!.x + memberBounds!.width).toBeLessThanOrEqual(buttonBounds!.x);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -209,6 +210,20 @@ test("report tabs and pie filters combine and reset on desktop and mobile", asyn
   const summary = page.getByRole("tab", { name: "Group summary", exact: true });
   const insights = page.getByRole("tab", { name: "Report insights", exact: true });
   await expect(summary).toHaveAttribute("aria-selected", "true");
+  const settings = page.getByRole("button", { name: "Group settings", exact: true });
+  const tabs = page.getByRole("tablist", { name: "Group overview", exact: true });
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const tabBounds = await tabs.boundingBox();
+    const settingsBounds = await settings.boundingBox();
+    expect(Math.abs(
+      tabBounds!.y + tabBounds!.height / 2 -
+      (settingsBounds!.y + settingsBounds!.height / 2),
+    )).toBeLessThan(1);
+    expect(tabBounds!.x + tabBounds!.width).toBeLessThanOrEqual(settingsBounds!.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize(testInfo.project.use.viewport!);
   await summary.focus();
   await page.keyboard.press("ArrowRight");
   await expect(insights).toBeFocused();

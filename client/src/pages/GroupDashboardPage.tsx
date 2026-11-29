@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import GroupSummaryCard from "../components/GroupSummaryCard";
 import TransactionSection from "../components/TransactionSection";
 import { useAppData } from "../context/AppDataContext";
@@ -7,7 +7,6 @@ import type { Transaction } from "../types";
 
 export default function GroupDashboardPage() {
   const { groupId } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const { bootstrapping, getGroupById } = useAppData();
   const group = getGroupById(groupId);
@@ -56,17 +55,6 @@ export default function GroupDashboardPage() {
             onClick={() => setShowInviteBanner(false)}
           >
             ✕
-          </button>
-        </div>
-      )}
-      {group.canEdit && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => navigate(`/groups/${group.id}/edit`)}
-          >
-            Group settings
           </button>
         </div>
       )}

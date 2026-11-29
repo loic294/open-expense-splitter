@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { useApiCall } from "../api";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
 import ReportInsightsCard from "./ReportInsightsCard";
@@ -52,6 +53,7 @@ export default function GroupSummaryCard({
 }: Props) {
   const apiCall = useApiCall();
   const navbarTarget = useNavbarActionsTarget();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("summary");
   const [currencyError, setCurrencyError] = useState<string | null>(null);
   const [exchangeRateError, setExchangeRateError] = useState<string | null>(null);
@@ -318,35 +320,46 @@ export default function GroupSummaryCard({
           </div>,
           navbarTarget,
         )}
-      <div role="tablist" aria-label="Group overview" className="tabs tabs-border">
-        {[
-          { id: "summary", label: "Group summary" },
-          { id: "insights", label: "Report insights" },
-        ].map((tab) => (
+      <div className="flex items-center justify-between gap-2">
+        <div role="tablist" aria-label="Group overview" className="tabs tabs-border min-w-0">
+          {[
+            { id: "summary", label: "Group summary" },
+            { id: "insights", label: "Report insights" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`group-${tab.id}-tab`}
+              aria-controls={`group-${tab.id}-panel`}
+              aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              className={`tab min-h-11 min-w-0 whitespace-normal px-2 sm:px-4 ${activeTab === tab.id ? "tab-active" : ""}`}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => {
+                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                  event.preventDefault();
+                  const next = event.key === "Home" ? "summary"
+                    : event.key === "End" ? "insights"
+                    : activeTab === "summary" ? "insights" : "summary";
+                  setActiveTab(next);
+                  document.getElementById(`group-${next}-tab`)?.focus();
+                }
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {group.canEdit && (
           <button
-            key={tab.id}
             type="button"
-            role="tab"
-            id={`group-${tab.id}-tab`}
-            aria-controls={`group-${tab.id}-panel`}
-            aria-selected={activeTab === tab.id}
-            tabIndex={activeTab === tab.id ? 0 : -1}
-            className={`tab min-h-11 ${activeTab === tab.id ? "tab-active" : ""}`}
-            onClick={() => setActiveTab(tab.id)}
-            onKeyDown={(event) => {
-              if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-                event.preventDefault();
-                const next = event.key === "Home" ? "summary"
-                  : event.key === "End" ? "insights"
-                  : activeTab === "summary" ? "insights" : "summary";
-                setActiveTab(next);
-                document.getElementById(`group-${next}-tab`)?.focus();
-              }
-            }}
+            className="btn btn-sm shrink-0 px-2 sm:px-3"
+            onClick={() => navigate(`/groups/${group.id}/edit`)}
           >
-            {tab.label}
+            Group settings
           </button>
-        ))}
+        )}
       </div>
       <div role="tabpanel" id="group-insights-panel" aria-labelledby="group-insights-tab" hidden={activeTab !== "insights"}>
         <ReportInsightsCard
