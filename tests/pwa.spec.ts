@@ -119,6 +119,13 @@ test("group landing cards show all groups and members instead of redirecting to 
     )).toBe(`"${name}"`);
   }
   await page.getByRole("heading", { name: "Your groups", exact: true }).hover();
+  const titleLink = trip.getByRole("link", { name: "Offline trip", exact: true });
+  await expect(titleLink).toHaveAttribute("href", "/groups/trip");
+  await expect(titleLink).toHaveCSS("text-decoration-line", "none");
+  await titleLink.hover();
+  const supportsHover = await page.evaluate(() => matchMedia("(hover: hover)").matches);
+  await expect(titleLink).toHaveCSS("text-decoration-line", supportsHover ? "underline" : "none");
+  await page.getByRole("heading", { name: "Your groups", exact: true }).hover();
   await expect(trip.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("href", "/groups/trip");
   const openGroup = household.getByRole("link", { name: "Open", exact: true });
   await expect(openGroup).toHaveClass(/\bbtn-ghost\b/);
@@ -135,6 +142,9 @@ test("group landing cards show all groups and members instead of redirecting to 
   await page.getByRole("button", { name: "Open Expense Splitter", exact: false }).click();
   await expect(page).toHaveURL("/");
   await expect(household).toBeVisible();
+  await titleLink.click();
+  await expect(page).toHaveURL("/groups/trip");
+  expect(await page.evaluate(() => localStorage.getItem("selectedGroupId"))).toBe("trip");
 });
 
 test("empty group landing keeps the overview and offers group creation", async ({ page }) => {

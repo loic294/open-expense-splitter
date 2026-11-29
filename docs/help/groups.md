@@ -8,6 +8,8 @@ After signing in, **Your groups** lists your groups as cards with their names, e
 
 Hover over a member thumbnail to see their name in a tooltip.
 
+You can also open a group by selecting its title, which is underlined only on hover.
+
 ## Create a group
 
 Choose **Create new group**, enter a name, choose an emoji, and add people in one of three ways:

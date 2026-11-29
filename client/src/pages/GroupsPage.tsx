@@ -59,7 +59,13 @@ export default function GroupsPage() {
                     id={`group-${group.id}`}
                     className="card-title min-w-0 break-words"
                   >
-                    {group.name}
+                    <Link
+                      to={`/groups/${group.id}`}
+                      className="link link-hover"
+                      onClick={() => rememberGroupId(group.id)}
+                    >
+                      {group.name}
+                    </Link>
                   </h2>
                 </div>
                 <div className="mt-auto flex items-end justify-between gap-2">
