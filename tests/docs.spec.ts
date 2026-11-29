@@ -12,9 +12,11 @@ test("every guide and its internal links and screenshots are served as documenta
     const route = `/docs/${file.replace(/index\.md$/, "").replace(/\.md$/, ".html")}`;
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(200);
-    const title = readFileSync(`docs/${file}`, "utf8").match(/^# (.+)$/m)?.[1];
-    await expect(page.locator("main h1")).toHaveText(title!);
-    const targets = await page.locator("main a[href], main img[src]").evaluateAll((elements) =>
+    const source = readFileSync(`docs/${file}`, "utf8");
+    const title = source.match(/^# (.+)$/m)?.[1] || source.match(/^  text: (.+)$/m)?.[1];
+    if (!title) throw new Error(`Missing page heading in docs/${file}`);
+    await expect(page.locator(".VPContent h1")).toHaveText(title);
+    const targets = await page.locator(".VPContent a[href], .VPContent img[src]").evaluateAll((elements) =>
       elements.map((element) => element instanceof HTMLAnchorElement ? element.href : (element as HTMLImageElement).src));
     for (const target of new Set(targets)) {
       const url = new URL(target);
@@ -35,10 +37,24 @@ test("Help and Development navigation and local search work without sign-in", as
   });
   await page.goto("/docs/");
   await expect(page.locator(".VPNavBarTitle")).toHaveText("Open Expense Splitter Docs");
+  await expect(page.locator(".VPHomeFeatures a")).toHaveCount(9);
+  await page.screenshot({ path: testInfo.outputPath("home-light.png"), fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("home-dark.png"), fullPage: true });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.locator(".VPHomeFeatures a").filter({
+    has: page.getByRole("heading", { name: "Know how your data is protected", exact: true }),
+  }).click();
+  await expect(page.locator("main h1")).toHaveText("Security & your data");
+  await page.reload();
+  await expect(page.locator("main h1")).toHaveText("Security & your data");
+  await page.goto("/docs/");
   await page.getByRole("button", { name: "Search", exact: false }).first().click();
   const search = page.getByRole("searchbox");
   await search.fill("reimbursements");
   await expect(page.locator(".VPLocalSearchBox")).toContainText("Balances");
+  await search.fill("end-to-end encryption");
+  await expect(page.locator(".VPLocalSearchBox")).toContainText("Security");
   await page.keyboard.press("Escape");
   await page.goto("/docs/development/");
   await expect(page.locator("main h1")).toHaveText("Development");

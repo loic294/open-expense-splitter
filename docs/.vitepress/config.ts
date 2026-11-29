@@ -32,6 +32,7 @@ export default defineConfig({
         { text: "Make it yours", items: [
           { text: "Profile, contacts & appearance", link: "/help/profile" },
           { text: "Install & work offline", link: "/help/offline" },
+          { text: "Security & your data", link: "/help/security" },
           { text: "Support & troubleshooting", link: "/help/support" },
         ] },
       ],
