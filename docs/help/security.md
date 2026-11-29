@@ -65,4 +65,4 @@ Cloudflare's D1 storage protections do not automatically apply to a database on 
 
 For general questions, use [Support & troubleshooting](./support.md). Public GitHub issues are suitable only for information you are comfortable publishing.
 
-If you think you found a security problem, use the maintainer's [contact page](https://loicbellemarealford.ca/about) to ask for a private way to share details. Do not post real expense data, credentials, or instructions exposing other people's information in a public issue.
+If you think you found a security problem, use the maintainer's [contact page](https://loicbellemarealford.ca/about/) to ask for a private way to share details. Do not post real expense data, credentials, or instructions exposing other people's information in a public issue.
