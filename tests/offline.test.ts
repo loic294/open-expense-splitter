@@ -311,3 +311,28 @@ test("login timestamp touches do not cause false conflicts and anonymous replay 
     assert.equal(response.status, 401);
   } finally { f.db.close(); }
 });
+
+test("successful snapshot recovery clears stale sync errors but preserves paused edits", async () => {
+  const f = fixture();
+  try {
+    const client = f.client();
+    await client.refresh();
+    await updateLocalData(f.account, (data) => { data.syncError = "Unauthorized"; });
+    await client.sync();
+    assert.equal((await readLocalData(f.account)).syncError, undefined);
+    f.setConnected(false);
+    await client.request("/api/spendings", { method: "POST", body: JSON.stringify(expense) });
+    await updateLocalData(f.account, (data) => {
+      data.syncError = "Unauthorized";
+      data.queue[0].error = "Unauthorized";
+      data.queue[0].errorStatus = 401;
+    });
+    f.setConnected(true);
+    await client.refresh();
+    assert.equal((await readLocalData(f.account)).syncError, "Unauthorized");
+    assert.equal((await readLocalData(f.account)).queue[0].errorStatus, 401);
+    await client.resumeAfterSignIn();
+    assert.equal((await readLocalData(f.account)).queue.length, 0);
+    assert.equal((await readLocalData(f.account)).syncError, undefined);
+  } finally { f.db.close(); }
+});

@@ -3,7 +3,7 @@ import path from "node:path";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "pwa.spec.ts",
+  testMatch: ["pwa.spec.ts", "offlineStatus.spec.ts"],
   outputDir: "../test-results/pwa",
   use: { baseURL: "http://127.0.0.1:4173" },
   projects: [

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { useOffline } from "../offline/context";
 import { readLocalData } from "../offline/store";
@@ -8,8 +8,10 @@ export default function OfflineStatus() {
   const { loginWithRedirect } = useAuth0();
   const [actionError, setActionError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  useEffect(() => setActionError(undefined), [data?.updatedAt]);
   const queue = data?.queue || [];
   const failed = queue[0]?.error ? queue[0] : undefined;
+  const statusError = actionError || error || data?.syncError;
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setActionError(undefined);
@@ -51,14 +53,13 @@ export default function OfflineStatus() {
           {online && client && (
             <button className="btn btn-sm" disabled={busy || !!failed} onClick={() => run(async () => {
               await client.sync();
-              if (!queue.length) await client.refresh();
             })}>{busy ? "Syncing..." : "Sync now"}</button>
           )}
         </div>
       </div>
       {!online && <p className="mt-1 text-sm">Expenses, profile, group details, and settings are saved locally. Invitations and membership changes need internet.</p>}
-      {(actionError || error || data?.syncError) && <p role="alert" className="mt-2 text-sm text-error">{actionError || error || data?.syncError}</p>}
-      {error?.toLowerCase().includes("sign in") && online && !failed && (
+      {statusError && <p role="alert" className="mt-2 text-sm text-error">{statusError}</p>}
+      {statusError?.toLowerCase().includes("sign in") && online && !failed && (
         <button className="btn btn-sm mt-2" onClick={() => loginWithRedirect()}>Sign in again</button>
       )}
       {failed && (

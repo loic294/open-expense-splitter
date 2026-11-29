@@ -182,6 +182,7 @@ export class OfflineClient {
     await updateLocalData(this.account, (data) => {
       data.snapshot = snapshot;
       data.updatedAt = Date.now();
+      if (!data.queue.length) delete data.syncError;
     });
     this.notify(OFFLINE_REFRESHED);
     this.notify(OFFLINE_CHANGED);
@@ -260,7 +261,6 @@ export class OfflineClient {
   private async performSync() {
     if (!this.online()) return;
     const run = async () => {
-      let changed = false;
       while (this.online()) {
         const op = (await readLocalData(this.account)).queue[0];
         if (!op || op.error) break;
@@ -279,7 +279,6 @@ export class OfflineClient {
             });
             delete data.syncError;
           });
-          changed = true;
           this.notify(OFFLINE_CHANGED);
         } catch (error) {
           console.error("[offline] replay stopped", { resource: op.resource, error });
@@ -301,7 +300,7 @@ export class OfflineClient {
           break;
         }
       }
-      if (changed && !(await readLocalData(this.account)).queue.length) await this.refresh();
+      if (this.online() && !(await readLocalData(this.account)).queue.length) await this.refresh();
     };
     if (typeof navigator !== "undefined" && navigator.locks) {
       await navigator.locks.request(`expense-sync:${this.account}`, run);
