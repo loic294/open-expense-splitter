@@ -188,6 +188,36 @@ test("homepage cards remain mounted during repeated background data refreshes", 
   await expect(card).toBeVisible();
 });
 
+test("open group keeps transaction inputs mounted and focused during background refreshes", async ({ page }) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("/groups/trip");
+  const amount = page.getByRole("spinbutton", { name: "Amount", exact: true }).filter({ visible: true }).first();
+  await expect(amount).toHaveValue("12.5");
+  await amount.focus();
+  const result = await amount.evaluate(async (originalInput) => {
+    let removals = 0;
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const removed of record.removedNodes) {
+          if (removed === originalInput || removed.contains(originalInput)) removals++;
+        }
+      }
+    });
+    observer.observe(document.getElementById("main-content")!, { childList: true, subtree: true });
+    for (let index = 0; index < 3; index++) {
+      window.dispatchEvent(new Event("expense-splitter:offline-refreshed"));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    observer.disconnect();
+    return { removals, stillMounted: originalInput.isConnected, focused: document.activeElement === originalInput };
+  });
+  expect(result).toEqual({ removals: 0, stillMounted: true, focused: true });
+  await expect(amount).toHaveValue("12.5");
+});
+
 test("emoji picker searches, dismisses and saves full emoji sequences in group settings", async ({ page, context }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

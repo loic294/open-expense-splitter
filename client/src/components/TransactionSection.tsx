@@ -1856,7 +1856,7 @@ export default function TransactionSection({
               </div>
             </div>
           )}
-          {loadingData ? (
+          {loadingData && transactions.length === 0 ? (
             <div className="flex justify-center py-4">
               <span
                 className="loading loading-spinner loading-md"
