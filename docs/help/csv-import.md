@@ -18,6 +18,22 @@ Scroll down to check the preview before choosing **Import**.
 
 If a row is not valid, correct the original file or its column matching before continuing. Do not assume that uploading a file means every row will be imported.
 
+## Save and reuse mapping presets
+
+Choose **Mapping presets** in the import dialog to open the preset manager on top.
+Enter a name and choose **Save as new** to save the current column mappings to your
+account. Presets are available across your groups and devices; group-specific
+member assignments are not included.
+
+Select a saved preset and choose **Use preset** to apply it to the current file.
+Columns absent from the file are listed before applying and their mappings are
+cleared, so review the preview and map **Amount** before importing.
+
+To change a preset, adjust mappings in the import dialog, reopen **Mapping presets**,
+select the preset, optionally edit its name, and choose **Update preset**.
+Choose **Delete preset**, then **Confirm delete** to remove it permanently.
+Saving a preset does not import any transactions. Preset management requires internet.
+
 ## Prepare the file
 
 Use clear headings and consistent dates. Make payer and split-person names or email addresses match people in the group.

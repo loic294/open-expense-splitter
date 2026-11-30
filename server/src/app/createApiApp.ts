@@ -6,6 +6,7 @@ import { createAuthRouter } from "./routes/auth";
 import { createContactsRouter } from "./routes/contacts";
 import { createPlatformInvitesRouter } from "./routes/platformInvites";
 import { createSpendingsRouter } from "./routes/spendings";
+import { createCsvMappingPresetsRouter } from "./routes/csvMappingPresets";
 import { createGroupsRouter } from "./routes/groups";
 import { createGroupInvitesRouter } from "./routes/groupInvites";
 import { createExchangeRatesRouter } from "./routes/exchangeRates";
@@ -119,6 +120,7 @@ export function createApiApp(options: ApiAppOptions) {
   app.route("/", createContactsRouter(deps));
   app.route("/", createPlatformInvitesRouter(deps));
   app.route("/", createSpendingsRouter(deps));
+  app.route("/", createCsvMappingPresetsRouter(deps));
   app.route("/", createGroupsRouter(deps));
   app.route("/", createGroupInvitesRouter(deps));
   app.route("/", createExchangeRatesRouter(deps));

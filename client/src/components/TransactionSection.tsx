@@ -4,6 +4,7 @@ import { useApiCall } from "../api";
 import { reportError, trackEvent } from "../utils/analytics";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
 import MobileTransactionCard from "./MobileTransactionCard";
+import CsvMappingPresetsModal from "./CsvMappingPresetsModal";
 import { parseTags, serializeTags } from "../utils/tags";
 import type {
   Group,
@@ -422,6 +423,7 @@ function CsvImportModal({
   invalidCount,
   isImporting,
   onChangeMapping,
+  onApplyMapping,
   onCancel,
   onImport,
   groupMembers,
@@ -451,6 +453,7 @@ function CsvImportModal({
     field: CsvImportField,
     columns: string | string[] | null,
   ) => void;
+  onApplyMapping: (mapping: CsvColumnMapping) => void;
   onCancel: () => void;
   onImport: () => void;
   groupMembers: GroupMember[];
@@ -461,6 +464,7 @@ function CsvImportModal({
     tag: Record<string, string>;
   };
 }) {
+  const [showPresets, setShowPresets] = useState(false);
   const buildSelectedColumns = useCallback(
     (currentMapping: CsvColumnMapping) => {
       const result = {} as Record<CsvImportField, string[]>;
@@ -674,7 +678,11 @@ function CsvImportModal({
 
           <div className="card card-border bg-base-100">
             <div className="card-body p-4 gap-3">
-              <h4 className="font-semibold">Field mapping</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Field mapping</h4>
+                <button type="button" className="btn btn-sm" disabled={isImporting}
+                  onClick={() => setShowPresets(true)}>Mapping presets</button>
+              </div>
               <p className="text-xs text-base-content/70">
                 Choose one primary column per field, then add optional extra
                 mappings. Extra mapped values are combined with ", ".
@@ -907,6 +915,10 @@ function CsvImportModal({
           </button>
         </div>
       </div>
+      {showPresets && (
+        <CsvMappingPresetsModal mapping={mapping} headers={parsed.headers}
+          onApply={onApplyMapping} onClose={() => setShowPresets(false)} />
+      )}
     </dialog>
   );
 }
@@ -2494,11 +2506,16 @@ export default function TransactionSection({
                 ...prev,
                 mapping: {
                   ...prev.mapping,
-                  [field]: column,
+                  [field]: column || "",
                 },
               };
             })
           }
+          onApplyMapping={(mapping) => {
+            setImportState((prev) => prev ? { ...prev, mapping } : prev);
+            setPaidByIdMapping({});
+            setImportError(null);
+          }}
           onCancel={() => {
             setImportState(null);
             setPaidByIdMapping({});

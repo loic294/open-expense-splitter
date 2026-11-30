@@ -17,6 +17,27 @@ export interface ParsedCsvFile {
   rows: string[][];
 }
 
+export interface CsvMappingPreset {
+  id: string;
+  name: string;
+  mapping: Partial<CsvColumnMapping>;
+}
+
+export function applyPresetMapping(
+  headers: string[],
+  preset: Partial<CsvColumnMapping>,
+): CsvColumnMapping {
+  const mapping = emptyMapping();
+  expectedFields.forEach((field) => {
+    const value = preset[field];
+    const columns = (Array.isArray(value) ? value : [value]).filter(
+      (column): column is string => typeof column === "string" && headers.includes(column),
+    );
+    mapping[field] = columns.length > 1 ? columns : columns[0] || "";
+  });
+  return mapping;
+}
+
 export interface MappedCsvRow {
   amount?: string;
   name?: string;
