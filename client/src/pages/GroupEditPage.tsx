@@ -5,6 +5,7 @@ import ColumnVisibilityCard from "../components/ColumnVisibilityCard";
 import CategoryTagEmojiCard from "../components/CategoryTagEmojiCard";
 import GroupFormCard from "../components/GroupFormCard";
 import ThemeSettingsCard from "../components/ThemeSettingsCard";
+import TemporaryMemberInviteButton from "../components/TemporaryMemberInviteButton";
 import { useAppData } from "../context/AppDataContext";
 import type { ContactInvite, GroupForm, TransactionColumnType } from "../types";
 import { memberName } from "../utils/spending";
@@ -174,8 +175,9 @@ export default function GroupEditPage() {
               Replace temporary members
             </h2>
             <p className="text-sm text-base-content/70">
-              When a real contact joins, replace the temporary member to carry
-              over past expenses.
+              Create a platform invite link and share it manually. After the
+              person accepts, refresh contacts on the profile page, then replace
+              the temporary member to carry over past expenses.
             </p>
             <div className="flex flex-col gap-2">
               {temporaryMembers.map((member) => (
@@ -183,12 +185,15 @@ export default function GroupEditPage() {
                   key={member.id}
                   className="rounded-md border border-base-300 px-3 py-2 flex flex-col md:flex-row gap-2 md:items-center md:justify-between"
                 >
-                  <span className="text-sm">
-                    {memberName(member)}
-                    {member.temporary_email
-                      ? ` (${member.temporary_email})`
-                      : ""}
-                  </span>
+                  <div className="flex flex-col gap-2 min-w-0">
+                    <span className="text-sm">
+                      {memberName(member)}
+                      {member.temporary_email
+                        ? ` (${member.temporary_email})`
+                        : ""}
+                    </span>
+                    <TemporaryMemberInviteButton member={member} />
+                  </div>
                   <div className="flex gap-2 w-full md:w-auto">
                     <select
                       className="select select-sm w-full md:w-64"

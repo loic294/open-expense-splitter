@@ -32,6 +32,10 @@ Ask the person to open the link, sign in, and confirm. An email-locked invitatio
 
 ## Replace a temporary member
 
+In **Group settings**, find **Replace temporary members** and choose **Create invite link** beside the person's name. This creates the same platform invitation as the profile page, locked to the temporary member's email when one is set. The link is copied to your clipboard and also displayed for manual copying. Share it yourself; accepting it connects you as contacts but does not automatically replace the temporary member.
+
+After they accept, refresh contacts on the profile page or reload the app.
+
 Once the person becomes a known contact, open **Group settings** and find **Replace temporary members**. Select the contact and confirm the replacement. Their past expenses carry over, rather than starting a second balance.
 
 ## Change the group
