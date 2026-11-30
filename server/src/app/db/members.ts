@@ -108,6 +108,18 @@ export async function replaceTemporaryMemberWithUser(
     .first();
   if (!exists) return false;
 
+  await db.batch(await buildTemporaryMemberReplacementStatements(
+    db, batchId, [temporaryMemberId], userId,
+  ));
+  return true;
+}
+
+export async function buildTemporaryMemberReplacementStatements(
+  db: D1Database,
+  batchId: string,
+  temporaryMemberIds: string[],
+  userId: string,
+): Promise<D1PreparedStatement[]> {
   const { results: spendings } = await db
     .prepare(
       "SELECT id, split_data FROM spendings WHERE batch_id = ? AND split_data IS NOT NULL",
@@ -123,21 +135,20 @@ export async function replaceTemporaryMemberWithUser(
          ON CONFLICT(batch_id, user_id) DO NOTHING`,
       )
       .bind(`member_${createId()}`, batchId, userId),
-    db
-      .prepare(
+    ...temporaryMemberIds.flatMap((temporaryMemberId) => [
+      db.prepare(
         "UPDATE spendings SET paid_by_id = ? WHERE batch_id = ? AND paid_by_id = ?",
-      )
-      .bind(userId, batchId, temporaryMemberId),
-    db
-      .prepare("DELETE FROM batch_temporary_members WHERE id = ?")
-      .bind(temporaryMemberId),
+      ).bind(userId, batchId, temporaryMemberId),
+      db.prepare("DELETE FROM batch_temporary_members WHERE id = ? AND batch_id = ?")
+        .bind(temporaryMemberId, batchId),
+    ]),
   ];
 
   for (const s of spendings) {
-    const next = replaceMemberInSplitData(
+    const next = temporaryMemberIds.reduce(
+      (splitData, temporaryMemberId) =>
+        replaceMemberInSplitData(splitData, temporaryMemberId, userId),
       s.split_data,
-      temporaryMemberId,
-      userId,
     );
     if (next !== s.split_data) {
       stmts.push(
@@ -148,6 +159,5 @@ export async function replaceTemporaryMemberWithUser(
     }
   }
 
-  await db.batch(stmts);
-  return true;
+  return stmts;
 }

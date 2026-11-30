@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { GroupForm, GroupMember, TemporaryMemberInput } from "../types";
 import { memberName } from "../utils/spending";
 import EmojiPickerField from "./EmojiPickerField";
+import TemporaryMemberInviteButton from "./TemporaryMemberInviteButton";
 
 interface GroupFormCardProps {
   title: string;
@@ -13,6 +14,7 @@ interface GroupFormCardProps {
   message: string | null;
   onSubmit: (form: GroupForm) => Promise<void>;
   onCancel?: () => void;
+  onReplaceTemporaryMember?: (memberId: string, userId: string) => Promise<void>;
 }
 
 export default function GroupFormCard({
@@ -25,37 +27,18 @@ export default function GroupFormCard({
   message,
   onSubmit,
   onCancel,
+  onReplaceTemporaryMember,
 }: GroupFormCardProps) {
   const [form, setForm] = useState<GroupForm>(initialForm);
-  const [inviteEmailInput, setInviteEmailInput] = useState("");
   const [temporaryNameInput, setTemporaryNameInput] = useState("");
   const [temporaryEmailInput, setTemporaryEmailInput] = useState("");
+  const [replacementTargets, setReplacementTargets] = useState<Record<string, string>>({});
+  const [replacingMemberId, setReplacingMemberId] = useState<string | null>(null);
+  const [memberMessage, setMemberMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setForm(initialForm);
   }, [initialForm]);
-
-  const addInviteEmail = () => {
-    const email = inviteEmailInput.trim().toLowerCase();
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
-      return;
-    }
-
-    setForm((prev) => ({
-      ...prev,
-      inviteEmails: prev.inviteEmails.includes(email)
-        ? prev.inviteEmails
-        : [...prev.inviteEmails, email],
-    }));
-    setInviteEmailInput("");
-  };
-
-  const removeInviteEmail = (email: string) => {
-    setForm((prev) => ({
-      ...prev,
-      inviteEmails: prev.inviteEmails.filter((value) => value !== email),
-    }));
-  };
 
   const addTemporaryMember = () => {
     const name = temporaryNameInput.trim();
@@ -99,37 +82,49 @@ export default function GroupFormCard({
   };
 
   return (
-    <section className="card card-border bg-base-100 rounded-md w-full">
-      <div className="card-body p-3 md:p-4 gap-3">
-        <h2 className="card-title text-base">{title}</h2>
-        <p className="text-sm text-base-content/70">{description}</p>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <section className="card card-border bg-base-100 rounded-md w-full">
+        <div className="card-body p-3 md:p-4 gap-3">
+          <h2 className="card-title text-base">{title}</h2>
+          <p className="text-sm text-base-content/70">{description}</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          <fieldset className="fieldset">
-            <legend className="fieldset-legend">Group name</legend>
-            <input
-              className="input input-sm w-full"
-              value={form.name}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, name: event.target.value }))
-              }
-              placeholder="Weekend trip"
-              required
-            />
-          </fieldset>
+          <div className="flex flex-col gap-3">
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">Group name</legend>
+              <input
+                className="input input-sm w-full"
+                value={form.name}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, name: event.target.value }))
+                }
+                placeholder="Weekend trip"
+                required
+              />
+            </fieldset>
 
-          <fieldset className="fieldset">
-            <legend className="fieldset-legend">Emoji</legend>
-            <EmojiPickerField
-              label="Choose group emoji"
-              value={form.emoji}
-              onChange={(emoji) =>
-                setForm((prev) => ({ ...prev, emoji }))
-              }
-              disabled={saving}
-            />
-          </fieldset>
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">Emoji</legend>
+              <EmojiPickerField
+                label="Choose group emoji"
+                value={form.emoji}
+                onChange={(emoji) =>
+                  setForm((prev) => ({ ...prev, emoji }))
+                }
+                disabled={saving}
+              />
+            </fieldset>
+          </div>
+        </div>
+      </section>
 
+      <section aria-labelledby="group-members-heading" className="card card-border bg-base-100 rounded-md w-full">
+        <div className="card-body p-3 md:p-4 gap-3">
+          <h2 id="group-members-heading" className="card-title text-base">Members</h2>
+          <p className="text-sm text-base-content/70">
+            Select known contacts or add temporary members. Save new temporary
+            members to create their invite links. Accepting an invite carries
+            over their expenses in your groups automatically.
+          </p>
           <fieldset className="fieldset">
             <legend className="fieldset-legend">Known contacts</legend>
             <div className="flex flex-col gap-2 rounded-md border border-base-300 p-3">
@@ -157,46 +152,6 @@ export default function GroupFormCard({
                   links and connect users first.
                 </p>
               )}
-            </div>
-          </fieldset>
-
-          <fieldset className="fieldset">
-            <legend className="fieldset-legend">Invite by email</legend>
-            <div className="rounded-md border border-base-300 p-3 flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  className="input input-sm w-full"
-                  value={inviteEmailInput}
-                  onChange={(event) => setInviteEmailInput(event.target.value)}
-                  placeholder="friend@example.com"
-                  aria-label="Email address to invite"
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-secondary"
-                  onClick={addInviteEmail}
-                >
-                  Add invite
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {form.inviteEmails.length > 0 ? (
-                  form.inviteEmails.map((email) => (
-                    <button
-                      key={email}
-                      type="button"
-                      className="badge badge-soft badge-info gap-1"
-                      onClick={() => removeInviteEmail(email)}
-                    >
-                      {email} x
-                    </button>
-                  ))
-                ) : (
-                  <span className="text-sm text-base-content/60">
-                    Added emails will get unique share links after you save.
-                  </span>
-                )}
-              </div>
             </div>
           </fieldset>
 
@@ -234,20 +189,78 @@ export default function GroupFormCard({
                 {form.temporaryMembers.length > 0 ? (
                   form.temporaryMembers.map((member, index) => (
                     <div
-                      key={`${member.id || "new"}-${member.name}-${index}`}
-                      className="flex items-center justify-between rounded-md border border-base-300 px-2 py-1"
+                      key={member.id || `new-${index}`}
+                      className="flex flex-col gap-2 rounded-md border border-base-300 px-3 py-2"
                     >
-                      <span className="text-sm">
-                        {member.name}
-                        {member.email ? ` (${member.email})` : ""}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => removeTemporaryMember(index)}
-                      >
-                        Remove
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm">
+                          {member.name}
+                          {member.email ? ` (${member.email})` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-xs"
+                          disabled={saving || replacingMemberId !== null}
+                          onClick={() => removeTemporaryMember(index)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      {member.id && onReplaceTemporaryMember && (
+                        <div className="flex flex-col lg:flex-row gap-3 lg:items-start lg:justify-between">
+                          <TemporaryMemberInviteButton member={{
+                            id: member.id, name: member.name, email: member.email,
+                            picture: null, is_temporary: 1,
+                          }} />
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <select
+                              className="select select-sm w-full sm:w-64"
+                              value={replacementTargets[member.id] || ""}
+                              aria-label={`Replacement contact for ${member.name}`}
+                              onChange={(event) => {
+                                const memberId = member.id;
+                                if (!memberId) return;
+                                setReplacementTargets((previous) => ({
+                                  ...previous, [memberId]: event.target.value,
+                                }));
+                              }}
+                            >
+                              <option value="">Select contact to replace...</option>
+                              {availableUsers.map((contact) => (
+                                <option key={contact.id} value={contact.id}>{memberName(contact)}</option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary"
+                              disabled={saving || replacingMemberId !== null || !replacementTargets[member.id]}
+                              onClick={async () => {
+                                if (!member.id || !replacementTargets[member.id]) return;
+                                setReplacingMemberId(member.id);
+                                setMemberMessage(null);
+                                try {
+                                  await onReplaceTemporaryMember(
+                                    member.id,
+                                    replacementTargets[member.id],
+                                  );
+                                  setMemberMessage("Temporary member replaced successfully.");
+                                } catch (error) {
+                                  console.error("Failed to replace temporary member", error);
+                                  setMemberMessage(
+                                    error instanceof Error
+                                      ? error.message
+                                      : "Failed to replace temporary member",
+                                  );
+                                } finally {
+                                  setReplacingMemberId(null);
+                                }
+                              }}
+                            >
+                              {replacingMemberId === member.id ? "Replacing..." : "Replace"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (
@@ -259,29 +272,30 @@ export default function GroupFormCard({
               </div>
             </div>
           </fieldset>
+          {memberMessage && <p role="status" aria-live="polite" className="text-sm">{memberMessage}</p>}
+        </div>
+      </section>
 
-          <div className="flex items-center gap-2">
-            <button type="submit" className="btn btn-sm btn-primary">
-              {saving ? "Saving..." : submitLabel}
-            </button>
-            {onCancel && (
-              <button type="button" className="btn btn-sm" onClick={onCancel}>
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
-
-        {message && (
-          <div role="status" aria-live="polite" aria-atomic="true">
-            {message && (
-              <div className="alert alert-soft">
-                <span>{message}</span>
-              </div>
-            )}
-          </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary"
+          disabled={saving || replacingMemberId !== null}
+        >
+          {saving ? "Saving..." : submitLabel}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn btn-sm" onClick={onCancel}>
+            Cancel
+          </button>
         )}
       </div>
-    </section>
+
+      {message && (
+        <div role="status" aria-live="polite" aria-atomic="true" className="alert alert-soft">
+          <span>{message}</span>
+        </div>
+      )}
+    </form>
   );
 }

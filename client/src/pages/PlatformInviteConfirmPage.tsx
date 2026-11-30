@@ -76,6 +76,13 @@ export default function PlatformInviteConfirmPage() {
                 This invite is locked to: {invite.email}
               </p>
             )}
+            {invite && (
+              <p className="text-sm text-base-content/70">
+                Accepting also adds you to their groups where you are a matching
+                temporary member, carrying over your past expenses. An invite
+                for a temporary member without an email applies only to that member.
+              </p>
+            )}
             {message && (
               <div role="alert" aria-live="polite" className="alert alert-soft">
                 <span>{message}</span>
@@ -93,7 +100,8 @@ export default function PlatformInviteConfirmPage() {
                     setSubmitting(true);
                     setMessage(null);
                     await acceptPlatformInvite(token);
-                    setMessage("Invite accepted. Contact added.");
+                    setInvite((previous) => previous ? { ...previous, status: "accepted" } : previous);
+                    setMessage("Invite accepted. Contact and matching group memberships updated.");
                   } catch (error) {
                     setMessage(
                       error instanceof Error

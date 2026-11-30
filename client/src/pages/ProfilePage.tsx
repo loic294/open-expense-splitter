@@ -59,7 +59,7 @@ export default function ProfilePage() {
           </h2>
           <p className="text-sm text-base-content/70">
             Create an invite link and share it manually. Accepted invites become
-            known contacts.
+            known contacts and replace matching temporary members in groups you own.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-2">

@@ -204,6 +204,11 @@ export function initializeDB() {
     )
   `);
 
+  const inviteColumns = db.prepare("PRAGMA table_info(platform_invites)").all() as { name: string }[];
+  if (!inviteColumns.some((column) => column.name === "temporary_member_id")) {
+    db.exec("ALTER TABLE platform_invites ADD COLUMN temporary_member_id TEXT");
+  }
+
   // Group invitation links for emails that are not yet known contacts.
   db.exec(`
     CREATE TABLE IF NOT EXISTS group_member_invites (

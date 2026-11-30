@@ -66,7 +66,6 @@ export interface GroupForm {
   name: string;
   emoji: string;
   memberIds: string[];
-  inviteEmails: string[];
   temporaryMembers: TemporaryMemberInput[];
 }
 

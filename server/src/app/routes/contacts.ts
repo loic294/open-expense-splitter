@@ -56,18 +56,33 @@ export function createContactsRouter({ db, frontendBaseUrl }: RouteDeps) {
     try {
       const auth = requireAuth(c);
       const userId = getUserIdFromSub(auth.sub);
-      const body = await c.req.json<{ email?: string }>();
-      const email = normalizeEmail(body.email);
+      const body = await c.req.json<{ email?: string; temporaryMemberId?: string }>();
+      if (body.temporaryMemberId !== undefined &&
+          (typeof body.temporaryMemberId !== "string" || !body.temporaryMemberId.trim())) {
+        return c.json({ error: "Invalid temporary member identifier" }, 400);
+      }
+      let email = normalizeEmail(body.email);
+      if (body.temporaryMemberId) {
+        const member = await db.prepare(
+          `SELECT tm.email FROM batch_temporary_members tm
+           JOIN batches b ON b.id = tm.batch_id
+           WHERE tm.id = ? AND b.owner_id = ?`,
+        ).bind(body.temporaryMemberId, userId).first<{ email: string | null }>();
+        if (!member) {
+          return c.json({ error: "Temporary member not found in your groups" }, 404);
+        }
+        email = normalizeEmail(member.email);
+      }
       if (email && !isValidEmail(email))
         return c.json({ error: "Invalid email address" }, 400);
       const token = createId().replace(/-/g, "");
       const inviteId = `platform_invite_${createId()}`;
       await db
         .prepare(
-          `INSERT INTO platform_invites (id, inviter_user_id, email, token, status)
-       VALUES (?, ?, ?, ?, 'pending')`,
+          `INSERT INTO platform_invites (id, inviter_user_id, email, token, status, temporary_member_id)
+       VALUES (?, ?, ?, ?, 'pending', ?)`,
         )
-        .bind(inviteId, userId, email || null, token)
+        .bind(inviteId, userId, email || null, token, body.temporaryMemberId || null)
         .run();
       return c.json(
         {

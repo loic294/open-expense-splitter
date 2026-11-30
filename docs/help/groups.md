@@ -14,29 +14,28 @@ Existing cards stay visible while the app refreshes group data in the background
 
 ## Create a group
 
-Choose **Create new group**, enter a name, choose an emoji, and add people in one of three ways:
+Choose **Create new group**, enter a name, choose an emoji, and add people in the **Members** card:
 
 - **Known contacts:** select someone you have already connected with.
-- **Invite by email:** enter an address and choose **Add invite**.
-- **Temporary members:** add a name for someone who does not have an account yet.
+- **Temporary members:** add a name and optional email for someone who does not have an account yet.
 
-Save the group. Copy any generated invitation links and send them yourself; adding an email does not automatically send an email.
+Save the group. If you added temporary members, group settings opens so you can create their invitation links. Adding an email does not automatically send an email.
 
-![The group settings form with contacts, email invitations, and temporary members](/screenshots/group-settings.png)
+![The group settings form with membership controls](/screenshots/group-settings.png)
 
 ## Invite someone later
 
-Open the group and choose **Group settings**. Add an email, save with **Update group**, then use **Copy link** under **Generated invite links**.
+Open the group and choose **Group settings**. In the **Members** card, add a temporary member and save with **Update group**. Choose **Create invite link** beside their name. The same platform invitations are also available on the profile page.
 
-Ask the person to open the link, sign in, and confirm. An email-locked invitation needs the matching email address.
+Share the copied link manually. It is also displayed for manual copying. Ask the person to open it, sign in, and confirm. An email-locked invitation needs the matching email address.
 
-## Replace a temporary member
+## Automatic and manual replacement
 
-In **Group settings**, find **Replace temporary members** and choose **Create invite link** beside the person's name. This creates the same platform invitation as the profile page, locked to the temporary member's email when one is set. The link is copied to your clipboard and also displayed for manual copying. Share it yourself; accepting it connects you as contacts but does not automatically replace the temporary member.
+Accepting a platform invitation connects you as contacts and automatically replaces temporary members with the accepted user's email **only in groups owned by the person who sent the invite**. Their past expenses and split shares carry over. Groups owned by anyone else are not changed.
 
-After they accept, refresh contacts on the profile page or reload the app.
+If a temporary member has no email, their link replaces **only that specific member** in that group. Other temporary members with the same name are not matched.
 
-Once the person becomes a known contact, open **Group settings** and find **Replace temporary members**. Select the contact and confirm the replacement. Their past expenses carry over, rather than starting a second balance.
+To replace a member manually with an existing contact, use the contact selector beside that temporary member in the **Members** card and choose **Replace**. Reload group settings after someone accepts an invite to see the updated membership.
 
 ## Change the group
 

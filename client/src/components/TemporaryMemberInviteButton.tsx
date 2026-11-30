@@ -29,6 +29,7 @@ export default function TemporaryMemberInviteButton({
             if (!nextInvite) {
               nextInvite = await createPlatformInvite(
                 member.temporary_email || member.email || undefined,
+                member.id,
               );
               setInvite(nextInvite);
             }

@@ -8,7 +8,6 @@ const initialForm: GroupForm = {
   name: "",
   emoji: "💸",
   memberIds: [],
-  inviteEmails: [],
   temporaryMembers: [],
 };
 
@@ -35,11 +34,9 @@ export default function GroupCreatePage() {
         try {
           setSaving(true);
           setMessage(null);
-          const { groupId, generatedInvites } = await saveGroup(form);
+          const { groupId } = await saveGroup(form);
           const targetPath = groupId
-            ? generatedInvites.length > 0
-              ? `/groups/${groupId}/edit`
-              : `/groups/${groupId}`
+            ? `/groups/${groupId}${form.temporaryMembers.length > 0 ? "/edit" : ""}`
             : "/";
           navigate(targetPath, { replace: true });
         } catch (error) {

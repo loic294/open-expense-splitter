@@ -7,6 +7,8 @@ import {
 } from "../utils/auth";
 import { normalizeEmail, buildInviteUrl } from "../utils/normalize";
 import { createId } from "../utils/id";
+import { buildTemporaryMemberReplacementStatements } from "../db/members";
+import type { D1PreparedStatement } from "../../platform/sql-adapter";
 
 export function createPlatformInvitesRouter({
   db,
@@ -60,7 +62,7 @@ export function createPlatformInvitesRouter({
       const userId = getUserIdFromSub(auth.sub);
       const invite = await db
         .prepare(
-          "SELECT id, inviter_user_id, email, status FROM platform_invites WHERE token = ? LIMIT 1",
+          "SELECT id, inviter_user_id, email, status, temporary_member_id FROM platform_invites WHERE token = ? LIMIT 1",
         )
         .bind(token)
         .first<{
@@ -68,6 +70,7 @@ export function createPlatformInvitesRouter({
           inviter_user_id: string;
           email: string | null;
           status: string;
+          temporary_member_id: string | null;
         }>();
       if (!invite) return c.json({ error: "Invite not found" }, 404);
       if (invite.status !== "pending")
@@ -85,6 +88,31 @@ export function createPlatformInvitesRouter({
           { error: "This invite was issued for another email" },
           403,
         );
+
+      const email = normalizeEmail(currentUser.email);
+      const specificMemberOnly = invite.temporary_member_id !== null && !invite.email;
+      const { results: matchingMembers } = await db.prepare(
+        `SELECT tm.id, tm.batch_id FROM batch_temporary_members tm
+         JOIN batches b ON b.id = tm.batch_id
+         WHERE b.owner_id = ? AND ${specificMemberOnly
+           ? "tm.id = ?"
+           : "LOWER(TRIM(tm.email)) = ? AND TRIM(tm.email) <> ''"}`,
+      ).bind(
+        invite.inviter_user_id,
+        specificMemberOnly ? invite.temporary_member_id : email,
+      ).all<{ id: string; batch_id: string }>();
+      const matchesByGroup = new Map<string, string[]>();
+      for (const member of matchingMembers) {
+        const ids = matchesByGroup.get(member.batch_id) || [];
+        ids.push(member.id);
+        matchesByGroup.set(member.batch_id, ids);
+      }
+      const replacements: D1PreparedStatement[] = [];
+      for (const [batchId, memberIds] of matchesByGroup) {
+        replacements.push(...await buildTemporaryMemberReplacementStatements(
+          db, batchId, memberIds, userId,
+        ));
+      }
 
       await db.batch([
         db
@@ -105,6 +133,7 @@ export function createPlatformInvitesRouter({
             userId,
             "platform_invite",
           ),
+        ...replacements,
         db
           .prepare(
             `INSERT INTO user_contacts (id, user_id, contact_user_id, source)
@@ -121,6 +150,7 @@ export function createPlatformInvitesRouter({
         message: "Invite accepted",
         inviterUserId: invite.inviter_user_id,
         acceptedByUserId: userId,
+        joinedGroupIds: [...matchesByGroup.keys()],
       });
     } catch (err) {
       console.error("[POST /api/platform-invites/:token/accept] Error:", {

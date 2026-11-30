@@ -107,7 +107,6 @@ test("capture real feature screens with fictional sample expenses", async ({ pag
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Group settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Update group", exact: true })).toBeVisible();
-  await capture("group-settings", page.locator("section").filter({ has: page.getByRole("heading", { name: "Update group", exact: true }) }));
   await capture("columns", page.locator("section").filter({ has: page.getByRole("button", { name: "Save Columns", exact: true }) }));
   await capture("emojis", page.locator(".card").filter({ has: page.getByRole("heading", { name: "Category & Tag Emojis", exact: true }) }));
   await page.goto("/profile");
@@ -124,4 +123,27 @@ test("capture real feature screens with fictional sample expenses", async ({ pag
   await capture("offline");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture("mobile-expenses");
+});
+
+test("capture group membership settings", async ({ page }) => {
+  await mkdir(path.resolve("docs/public/screenshots"), { recursive: true });
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await seedSampleAccount(page);
+  await page.getByRole("button", { name: "Group settings", exact: true }).click();
+  const form = page.locator("form").filter({
+    has: page.getByRole("heading", { name: "Update group", exact: true }),
+  });
+  await expect(form).toBeVisible();
+  const members = form.getByRole("region", { name: "Members", exact: true });
+  await expect(members.getByRole("button", { name: "Create invite link for Casey" })).toBeVisible();
+  await expect(page.getByText("Invite by email", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  await form.screenshot({
+    path: path.resolve("docs/public/screenshots/group-settings.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(members.getByRole("button", { name: "Create invite link for Casey" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

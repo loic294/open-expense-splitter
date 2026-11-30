@@ -32,7 +32,7 @@ interface AppDataContextValue {
   profile: ProfileForm;
   loadingProfile: boolean;
   refreshContacts: () => Promise<GroupMember[]>;
-  createPlatformInvite: (email?: string) => Promise<ContactInvite>;
+  createPlatformInvite: (email?: string, temporaryMemberId?: string) => Promise<ContactInvite>;
   acceptPlatformInvite: (token: string) => Promise<void>;
   getGroupMemberInvites: (groupId: string) => Promise<ContactInvite[]>;
   acceptGroupInvite: (token: string) => Promise<{ groupId: string }>;
@@ -178,10 +178,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [apiCall]);
 
   const createPlatformInvite = useCallback(
-    async (email?: string) => {
+    async (email?: string, temporaryMemberId?: string) => {
       const invite = (await apiCall("/api/contacts/invites", {
         method: "POST",
-        body: JSON.stringify({ email: email || undefined }),
+        body: JSON.stringify({ email: email || undefined, temporaryMemberId }),
       })) as ContactInvite;
 
       await refreshContacts();
@@ -239,7 +239,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           name: form.name,
           emoji: form.emoji,
           memberIds: form.memberIds,
-          inviteEmails: form.inviteEmails,
           temporaryMembers: form.temporaryMembers,
         }),
       });
