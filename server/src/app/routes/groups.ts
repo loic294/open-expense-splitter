@@ -199,7 +199,7 @@ export function createGroupsRouter({ db, frontendBaseUrl }: RouteDeps) {
       const name = (body.name ?? (delegated ? existing.name : "")).trim();
       if (!name) return c.json({ error: "Group name is required" }, 400);
       const emoji = (body.emoji ?? (delegated ? existing.emoji : "💸")).trim() || "💸";
-      const description = body.description ?? (delegated ? existing.description : null);
+      const description = body.description ?? existing.description;
 
       const requestedMemberIds = normalizeMemberIds(userId, body.memberIds);
       const memberIds = await filterKnownContactMemberIds(

@@ -111,6 +111,11 @@ export default function GroupEditPage() {
           );
           await refreshGroups();
         }}
+        onSaveMembers={async (members) => {
+          await saveGroup({
+            id: group.id, name: group.name, emoji: group.emoji, ...members,
+          }, group.id);
+        }}
         onCancel={() => navigate(`/groups/${group.id}`)}
       />
 

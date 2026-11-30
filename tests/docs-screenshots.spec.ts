@@ -146,4 +146,10 @@ test("capture group membership settings", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(members.getByRole("button", { name: "Create invite link for Casey" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const details = form.locator("section").filter({
+    has: page.getByRole("heading", { name: "Update group", exact: true }),
+  });
+  await details.getByRole("group", { name: "Group name", exact: true }).getByRole("textbox").fill("Updated offline");
+  await details.getByRole("button", { name: "Update group", exact: true }).click();
+  await expect(details.getByText("Group updated", { exact: true })).toBeVisible();
 });

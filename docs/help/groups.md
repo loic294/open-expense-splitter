@@ -25,7 +25,7 @@ Save the group. If you added temporary members, group settings opens so you can 
 
 ## Invite someone later
 
-Open the group and choose **Group settings**. In the **Members** card, add a temporary member and save with **Update group**. Choose **Create invite link** beside their name. The same platform invitations are also available on the profile page.
+Open the group and choose **Group settings**. In the **Members** card, add a temporary member; the change saves automatically. Choose **Create invite link** beside their name as soon as the save finishes. The same platform invitations are also available on the profile page.
 
 Share the copied link manually. It is also displayed for manual copying. Ask the person to open it, sign in, and confirm. An email-locked invitation needs the matching email address.
 
@@ -40,6 +40,8 @@ To replace a member manually with an existing contact, use the contact selector 
 ## Change the group
 
 Use **Group settings**, beside the **Group summary** and **Report insights** tabs, to update its name, emoji, or members. If you cannot see or use the editing controls, ask the group owner to make the change.
+
+Adding or removing contacts and temporary members saves automatically in an existing group. **Update group** and **Cancel** remain in the details card above. Membership saves do not save or discard unfinished name or emoji edits. New groups still need **Create group**.
 
 Choose **Change emoji** to open the searchable picker, browse its categories, or select a skin tone. Selecting an emoji updates the form; choose **Update group** to save it.
 

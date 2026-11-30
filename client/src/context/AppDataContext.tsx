@@ -243,7 +243,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         }),
       });
 
-      await refreshGroups();
+      const refreshedGroups = await refreshGroups();
+      const savedGroup = (response.batch || response) as Group;
+      if (!refreshedGroups.some((group) => group.id === savedGroup.id)) {
+        if (!savedGroup.id || !Array.isArray(savedGroup.members)) {
+          console.error("Could not reload the saved group", response);
+          throw new Error("Could not read the saved group. Reload and try again.");
+        }
+        setGroups((previous) => previous.some((group) => group.id === savedGroup.id)
+          ? previous.map((group) => group.id === savedGroup.id ? savedGroup : group)
+          : [savedGroup, ...previous]);
+      }
 
       const nextGroupId = groupId
         ? response.id || groupId

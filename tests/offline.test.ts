@@ -52,6 +52,30 @@ const expense = {
   splitData: { includedMemberIds: ["user_alice"], values: {} },
 };
 
+test("membership saves preserve an omitted group description", async () => {
+  const f = fixture();
+  try {
+    f.db.prepare("UPDATE batches SET description = ? WHERE id = ?").run("Keep these details", "trip");
+    const saved = await f.transport("/api/groups/trip", {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: "Trip", emoji: "T", memberIds: ["user_alice"],
+        temporaryMembers: [{ name: "Guest", email: "guest@example.test" }],
+      }),
+    });
+    assert.equal(saved.description, "Keep these details");
+    assert.ok(saved.members.some((member: { is_temporary?: number; id: string }) =>
+      member.is_temporary && member.id));
+    const cleared = await f.transport("/api/groups/trip", {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Trip", emoji: "T", description: "", memberIds: ["user_alice"] }),
+    });
+    assert.equal(cleared.description, null);
+  } finally {
+    f.db.close();
+  }
+});
+
 test("custom user themes and group themes survive offline reload and replay without membership changes", async () => {
   const f = fixture();
   try {

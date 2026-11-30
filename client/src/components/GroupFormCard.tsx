@@ -4,6 +4,8 @@ import { memberName } from "../utils/spending";
 import EmojiPickerField from "./EmojiPickerField";
 import TemporaryMemberInviteButton from "./TemporaryMemberInviteButton";
 
+type GroupMembershipForm = Pick<GroupForm, "memberIds" | "temporaryMembers">;
+
 interface GroupFormCardProps {
   title: string;
   description: string;
@@ -15,6 +17,7 @@ interface GroupFormCardProps {
   onSubmit: (form: GroupForm) => Promise<void>;
   onCancel?: () => void;
   onReplaceTemporaryMember?: (memberId: string, userId: string) => Promise<void>;
+  onSaveMembers?: (members: GroupMembershipForm) => Promise<void>;
 }
 
 export default function GroupFormCard({
@@ -28,6 +31,7 @@ export default function GroupFormCard({
   onSubmit,
   onCancel,
   onReplaceTemporaryMember,
+  onSaveMembers,
 }: GroupFormCardProps) {
   const [form, setForm] = useState<GroupForm>(initialForm);
   const [temporaryNameInput, setTemporaryNameInput] = useState("");
@@ -35,12 +39,47 @@ export default function GroupFormCard({
   const [replacementTargets, setReplacementTargets] = useState<Record<string, string>>({});
   const [replacingMemberId, setReplacingMemberId] = useState<string | null>(null);
   const [memberMessage, setMemberMessage] = useState<string | null>(null);
+  const [savingMembers, setSavingMembers] = useState(false);
+  const membersBusy = saving || savingMembers || replacingMemberId !== null;
 
   useEffect(() => {
-    setForm(initialForm);
-  }, [initialForm]);
+    setForm((previous) => ({
+      ...previous, id: initialForm.id, name: initialForm.name, emoji: initialForm.emoji,
+    }));
+  }, [initialForm.id, initialForm.name, initialForm.emoji]);
 
-  const addTemporaryMember = () => {
+  useEffect(() => {
+    setForm((previous) => ({
+      ...previous, memberIds: initialForm.memberIds,
+      temporaryMembers: initialForm.temporaryMembers,
+    }));
+  }, [initialForm.id, initialForm.memberIds, initialForm.temporaryMembers]);
+
+  const changeMembers = async (nextMembers: GroupMembershipForm) => {
+    if (membersBusy) return false;
+    const previousMembers = {
+      memberIds: form.memberIds, temporaryMembers: form.temporaryMembers,
+    };
+    setForm((previous) => ({ ...previous, ...nextMembers }));
+    if (!onSaveMembers) return true;
+
+    setSavingMembers(true);
+    setMemberMessage(null);
+    try {
+      await onSaveMembers(nextMembers);
+      setMemberMessage("Members saved.");
+      return true;
+    } catch (error) {
+      console.error("Failed to save group members", error);
+      setForm((previous) => ({ ...previous, ...previousMembers }));
+      setMemberMessage(error instanceof Error ? error.message : "Failed to save group members");
+      return false;
+    } finally {
+      setSavingMembers(false);
+    }
+  };
+
+  const addTemporaryMember = async () => {
     const name = temporaryNameInput.trim();
     const email = temporaryEmailInput.trim().toLowerCase();
     if (!name) {
@@ -52,32 +91,35 @@ export default function GroupFormCard({
       email,
     };
 
-    setForm((prev) => ({
-      ...prev,
-      temporaryMembers: [...prev.temporaryMembers, item],
-    }));
-    setTemporaryNameInput("");
-    setTemporaryEmailInput("");
+    const saved = await changeMembers({
+      memberIds: form.memberIds,
+      temporaryMembers: [...form.temporaryMembers, item],
+    });
+    if (saved) {
+      setTemporaryNameInput("");
+      setTemporaryEmailInput("");
+    }
   };
 
   const removeTemporaryMember = (index: number) => {
-    setForm((prev) => ({
-      ...prev,
-      temporaryMembers: prev.temporaryMembers.filter((_, idx) => idx !== index),
-    }));
+    void changeMembers({
+      memberIds: form.memberIds,
+      temporaryMembers: form.temporaryMembers.filter((_, idx) => idx !== index),
+    });
   };
 
   const handleToggleMember = (memberId: string) => {
-    setForm((prev) => ({
-      ...prev,
-      memberIds: prev.memberIds.includes(memberId)
-        ? prev.memberIds.filter((id) => id !== memberId)
-        : [...prev.memberIds, memberId],
-    }));
+    void changeMembers({
+      temporaryMembers: form.temporaryMembers,
+      memberIds: form.memberIds.includes(memberId)
+        ? form.memberIds.filter((id) => id !== memberId)
+        : [...form.memberIds, memberId],
+    });
   };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (membersBusy) return;
     await onSubmit(form);
   };
 
@@ -114,6 +156,25 @@ export default function GroupFormCard({
               />
             </fieldset>
           </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="btn btn-sm btn-primary"
+              disabled={membersBusy}
+            >
+              {saving ? "Saving..." : submitLabel}
+            </button>
+            {onCancel && (
+              <button type="button" className="btn btn-sm" disabled={membersBusy} onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+          </div>
+          {message && (
+            <div role="status" aria-live="polite" aria-atomic="true" className="alert alert-soft">
+              <span>{message}</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -121,9 +182,10 @@ export default function GroupFormCard({
         <div className="card-body p-3 md:p-4 gap-3">
           <h2 id="group-members-heading" className="card-title text-base">Members</h2>
           <p className="text-sm text-base-content/70">
-            Select known contacts or add temporary members. Save new temporary
-            members to create their invite links. Accepting an invite carries
-            over their expenses in your groups automatically.
+            {onSaveMembers
+              ? "Membership changes save automatically. Add a temporary member to create their invite link."
+              : "Select known contacts or add temporary members, then create the group to generate their invite links."}
+            {" "}Accepting an invite carries over their expenses in your groups automatically.
           </p>
           <fieldset className="fieldset">
             <legend className="fieldset-legend">Known contacts</legend>
@@ -138,6 +200,7 @@ export default function GroupFormCard({
                       type="checkbox"
                       className="checkbox checkbox-sm"
                       checked={form.memberIds.includes(member.id)}
+                      disabled={membersBusy}
                       onChange={() => handleToggleMember(member.id)}
                     />
                     <span>
@@ -167,6 +230,7 @@ export default function GroupFormCard({
                   }
                   placeholder="Display name"
                   aria-label="Temporary member display name"
+                  disabled={membersBusy}
                 />
                 <input
                   className="input input-sm w-full"
@@ -176,13 +240,15 @@ export default function GroupFormCard({
                   }
                   placeholder="optional-email@example.com"
                   aria-label="Temporary member email (optional)"
+                  disabled={membersBusy}
                 />
                 <button
                   type="button"
                   className="btn btn-sm btn-outline"
                   onClick={addTemporaryMember}
+                  disabled={membersBusy}
                 >
-                  Add
+                  {savingMembers ? "Saving..." : "Add"}
                 </button>
               </div>
               <div className="flex flex-col gap-2">
@@ -200,7 +266,7 @@ export default function GroupFormCard({
                         <button
                           type="button"
                           className="btn btn-xs"
-                          disabled={saving || replacingMemberId !== null}
+                          disabled={membersBusy}
                           onClick={() => removeTemporaryMember(index)}
                         >
                           Remove
@@ -208,7 +274,7 @@ export default function GroupFormCard({
                       </div>
                       {member.id && onReplaceTemporaryMember && (
                         <div className="flex flex-col lg:flex-row gap-3 lg:items-start lg:justify-between">
-                          <TemporaryMemberInviteButton member={{
+                          <TemporaryMemberInviteButton disabled={membersBusy} member={{
                             id: member.id, name: member.name, email: member.email,
                             picture: null, is_temporary: 1,
                           }} />
@@ -217,6 +283,7 @@ export default function GroupFormCard({
                               className="select select-sm w-full sm:w-64"
                               value={replacementTargets[member.id] || ""}
                               aria-label={`Replacement contact for ${member.name}`}
+                              disabled={membersBusy}
                               onChange={(event) => {
                                 const memberId = member.id;
                                 if (!memberId) return;
@@ -233,7 +300,7 @@ export default function GroupFormCard({
                             <button
                               type="button"
                               className="btn btn-sm btn-secondary"
-                              disabled={saving || replacingMemberId !== null || !replacementTargets[member.id]}
+                              disabled={membersBusy || !replacementTargets[member.id]}
                               onClick={async () => {
                                 if (!member.id || !replacementTargets[member.id]) return;
                                 setReplacingMemberId(member.id);
@@ -276,26 +343,6 @@ export default function GroupFormCard({
         </div>
       </section>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          className="btn btn-sm btn-primary"
-          disabled={saving || replacingMemberId !== null}
-        >
-          {saving ? "Saving..." : submitLabel}
-        </button>
-        {onCancel && (
-          <button type="button" className="btn btn-sm" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-      </div>
-
-      {message && (
-        <div role="status" aria-live="polite" aria-atomic="true" className="alert alert-soft">
-          <span>{message}</span>
-        </div>
-      )}
     </form>
   );
 }

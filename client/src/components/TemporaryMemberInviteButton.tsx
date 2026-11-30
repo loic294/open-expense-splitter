@@ -5,8 +5,10 @@ import { memberName } from "../utils/spending";
 
 export default function TemporaryMemberInviteButton({
   member,
+  disabled = false,
 }: {
   member: GroupMember;
+  disabled?: boolean;
 }) {
   const { createPlatformInvite } = useAppData();
   const [invite, setInvite] = useState<ContactInvite | null>(null);
@@ -20,7 +22,7 @@ export default function TemporaryMemberInviteButton({
         type="button"
         className="btn btn-sm btn-primary w-fit"
         aria-label={`${invite ? "Copy" : "Create"} invite link for ${name}`}
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={async () => {
           setBusy(true);
           setMessage(null);
