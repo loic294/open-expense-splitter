@@ -13,6 +13,20 @@ Auth0 is the service that lets users sign in. A regular web app needs a **Single
 
 Use the domain without `https://`, such as `your-domain.auth0.com`.
 
+## Enable email-code sign-in
+
+The website defaults to Auth0's legacy passwordless `email` connection for all sign-in and reauthentication buttons.
+
+1. In **Authentication > Passwordless**, enable **Email** and configure one-time codes, not magic links, for New Universal Login.
+2. In the Email connection's **Applications** tab, enable your Single Page Application.
+3. Use **New Universal Login** and select **Identifier First** under **Authentication > Authentication Profile**.
+4. Configure the sender and a production email provider under **Branding > Email Provider**. Auth0's built-in provider is for testing only.
+5. Allow sign-ups on the Email connection if new users should be able to register.
+
+Keep the existing database connection and users. Legacy email passwordless creates a separate identity even when the email matches a database account; it does not automatically link accounts. Before migrating existing users, securely link their identities with proof of ownership of both accounts, preserving the original database identity as primary. The app uses the token's `sub` to identify users, so an unlinked identity will not have access to the original expense data.
+
+This connection provides email codes, not database passkeys. Explicitly selecting `email` also prompts for authentication rather than reusing an existing Auth0 SSO session. See [Passwordless with Universal Login](https://auth0.com/docs/authenticate/passwordless/passwordless-with-universal-login).
+
 ## Put the settings in the project
 
 The website uses `VITE_AUTH0_DOMAIN` and `VITE_AUTH0_CLIENT_ID`. The server uses `AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` from the same application.
@@ -24,5 +38,7 @@ For Docker, use the root `.env` file; Compose passes the settings to both servic
 ## If sign-in fails
 
 Check the address you are actually opening against the allowed URLs. `localhost`, `127.0.0.1`, a preview address, and a custom domain are different addresses.
+
+If Auth0 reports that the `email` connection is unavailable or disabled, enable it for the SPA application as described above.
 
 Restart local processes after changing environment files. Rebuild and redeploy a published website after changing its sign-in settings.

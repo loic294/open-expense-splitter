@@ -28,6 +28,7 @@ export const Auth0ProviderWrapper: React.FC<Auth0ProviderWrapperProps> = ({
       authorizationParams={{
         redirect_uri: redirectUri,
         scope: "openid profile email",
+        connection: "email",
       }}
     >
       {children}
