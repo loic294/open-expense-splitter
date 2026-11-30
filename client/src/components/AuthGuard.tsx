@@ -2,7 +2,7 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import HomePage from "../pages/HomePage";
 import LoginPage from "../pages/LoginPage";
-import { isUnauthenticatedPath } from "../utils/authRoutes";
+import { isInvitePath, isUnauthenticatedPath } from "../utils/authRoutes";
 import { useOffline } from "../offline/context";
 
 export default function AuthGuard() {
@@ -31,7 +31,9 @@ export default function AuthGuard() {
       return <Navigate to="/" replace />;
     }
 
-    return shouldUseHomePage ? <HomePage /> : <LoginPage />;
+    return shouldUseHomePage && !isInvitePath(location.pathname)
+      ? <HomePage />
+      : <LoginPage />;
   }
 
   return <Outlet />;

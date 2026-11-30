@@ -23,6 +23,8 @@ The website defaults to Auth0's legacy passwordless `email` connection for all s
 4. Configure the sender and a production email provider under **Branding > Email Provider**. Auth0's built-in provider is for testing only.
 5. Allow sign-ups on the Email connection if new users should be able to register.
 
+Signed-out visitors to platform or group invite links can choose **Log in** or **Create account**. Both actions preserve the invite URL through Auth0 sign-in and return the visitor to review and explicitly accept the invite. With the email connection, first-time users create their account by verifying their email code; sign-ups must be enabled as described above.
+
 Keep the existing database connection and users. Legacy email passwordless creates a separate identity even when the email matches a database account; it does not automatically link accounts. Before migrating existing users, securely link their identities with proof of ownership of both accounts, preserving the original database identity as primary. The app uses the token's `sub` to identify users, so an unlinked identity will not have access to the original expense data.
 
 This connection provides email codes, not database passkeys. Explicitly selecting `email` also prompts for authentication rather than reusing an existing Auth0 SSO session. See [Passwordless with Universal Login](https://auth0.com/docs/authenticate/passwordless/passwordless-with-universal-login).

@@ -1,7 +1,11 @@
 const unauthenticatedPaths = new Set(["/", "/terms", "/privacy"]);
 
+export function isInvitePath(pathname: string) {
+  return /^\/invites\/(?:platform|group)\/[^/]+\/?$/.test(pathname);
+}
+
 export function isUnauthenticatedPath(pathname: string) {
-  return unauthenticatedPaths.has(pathname);
+  return unauthenticatedPaths.has(pathname) || isInvitePath(pathname);
 }
 
 export function getBaseUrl() {
