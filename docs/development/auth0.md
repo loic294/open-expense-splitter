@@ -26,3 +26,23 @@ For Docker, use the root `.env` file; Compose passes the settings to both servic
 Check the address you are actually opening against the allowed URLs. `localhost`, `127.0.0.1`, a preview address, and a custom domain are different addresses.
 
 Restart local processes after changing environment files. Rebuild and redeploy a published website after changing its sign-in settings.
+
+## Automatically grant expense permissions to email-code accounts
+
+With Auth0 RBAC enabled, an email-code identity needs `expenses:read` and `expenses:write` on both the MCP and downstream APIs. Application grants alone do not give those permissions to the user.
+
+The post-login Action source is [`server/auth0/email-expense-permissions.cjs`](https://github.com/loic294/open-expense-splitter/blob/main/server/auth0/email-expense-permissions.cjs). Deploy it as a Node 22 **Login / Post Login** Action and bind it to the login flow. Configure these Action secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MANAGEMENT_DOMAIN` | Your Auth0 tenant hostname |
+| `MANAGEMENT_CLIENT_ID` | Dedicated provisioning application's client ID |
+| `MANAGEMENT_CLIENT_SECRET` | That application's OAuth client secret |
+| `MCP_AUDIENCE` | Exact MCP API identifier |
+| `API_AUDIENCE` | Exact downstream API identifier |
+
+Authorize the dedicated application only for `update:users` on the Auth0 Management API. Do not grant it machine access to either expense API. Keep its credentials in Auth0 Action secrets, never frontend variables or source control.
+
+The Action assigns the four permissions on email-code login, then records `app_metadata.expense_permissions_version = 1`. Completed accounts avoid further provisioning calls; if permissions are intentionally removed, also reset this marker to provision them again. Other login connections are untouched. It does not override access-token scopes, application grants, consent, or ownership checks. Provisioning failures deny login with a safe error rather than issuing a success-shaped result.
+
+Backfill existing identities on the `email` connection with those same permissions through the Management API; preserve all other permissions. Existing tokens require reauthorization to gain the permissions. This does not link passwordless identities to older accounts or migrate their expense data.
