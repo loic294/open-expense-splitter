@@ -69,6 +69,7 @@ export async function callApi(
   try {
     response = await fetch(`${API_URL}${endpoint}`, {
       ...fetchOptions,
+      signal: fetchOptions.signal ?? AbortSignal.timeout(20_000),
       headers,
     });
   } catch (error) {

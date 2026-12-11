@@ -7,6 +7,7 @@ import GroupDashboardPage from "./pages/GroupDashboardPage";
 import GroupEditPage from "./pages/GroupEditPage";
 import GroupInviteConfirmPage from "./pages/GroupInviteConfirmPage";
 import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
 import GroupsPage from "./pages/GroupsPage";
 import PlatformInviteConfirmPage from "./pages/PlatformInviteConfirmPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
@@ -23,6 +24,7 @@ export default function App() {
         {/* Public routes */}
         <Route path="/terms" element={<TermsOfServicePage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route
           path="/home"
           element={isLoginVariant ? <HomePage /> : <Navigate to="/" replace />}

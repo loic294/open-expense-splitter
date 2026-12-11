@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useAuth0 } from "@auth0/auth0-react";
 import { useOffline } from "../offline/context";
 import { readLocalData } from "../offline/store";
 
 export default function OfflineStatus() {
   const { client, data, online, error, clearError, install, clearInstall, offlineReady, needRefresh, updateServiceWorker } = useOffline();
-  const { loginWithRedirect } = useAuth0();
+  const signIn = () => window.location.assign(
+    `/login?returnTo=${encodeURIComponent(`${window.location.pathname}${window.location.search}${window.location.hash}`)}`,
+  );
   const [actionError, setActionError] = useState<string>();
   const [busy, setBusy] = useState(false);
   useEffect(() => setActionError(undefined), [data?.updatedAt]);
@@ -60,7 +61,7 @@ export default function OfflineStatus() {
       {!online && <p className="mt-1 text-sm">Expenses, profile, group details, and settings are saved locally. Invitations and membership changes need internet.</p>}
       {statusError && <p role="alert" className="mt-2 text-sm text-error">{statusError}</p>}
       {statusError?.toLowerCase().includes("sign in") && online && !failed && (
-        <button className="btn btn-sm mt-2" onClick={() => loginWithRedirect()}>Sign in again</button>
+        <button className="btn btn-sm mt-2" onClick={signIn}>Sign in again</button>
       )}
       {failed && (
         <div className="mt-3 space-y-2">
@@ -90,7 +91,7 @@ export default function OfflineStatus() {
             ) : (
               <>
                 <button className="btn btn-sm" disabled={busy || !online} onClick={() => run(() => client!.resolve(failed.id, "retry"))}>Retry sync</button>
-                <button className="btn btn-sm" onClick={() => loginWithRedirect()}>Sign in again</button>
+                <button className="btn btn-sm" onClick={signIn}>Sign in again</button>
                 <button className="btn btn-sm" disabled={busy} onClick={() => {
                   if (window.confirm("Discard all pending edits to this item? This cannot be undone.")) {
                     void run(() => client!.resolve(failed.id, "server"));

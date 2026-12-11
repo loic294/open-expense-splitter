@@ -1,10 +1,8 @@
-import { useAuth0 } from "@auth0/auth0-react";
+import { Link } from "react-router-dom";
 import logo from "../assets/OpenExpenseSplitterLogo.svg";
 import Footer from "../components/Footer";
 
 export default function HomePage() {
-  const { loginWithRedirect } = useAuth0();
-
   return (
     <div className="flex flex-col min-h-screen bg-base-200">
       <header className="navbar bg-base-100 border-b border-base-300 px-4 md:px-6 sticky top-0 z-10 shadow-sm">
@@ -58,13 +56,12 @@ export default function HomePage() {
                   </div>
 
                   <div className="card-actions items-center gap-3">
-                    <button
-                      type="button"
+                    <Link
+                      to="/login"
                       className="btn btn-primary btn-wide"
-                      onClick={() => loginWithRedirect()}
                     >
-                      Login with Auth0
-                    </button>
+                      Login
+                    </Link>
                     <p className="text-sm text-base-content/65">
                       No subscription, no paywall, no upsell.
                     </p>
@@ -543,13 +540,12 @@ export default function HomePage() {
               </div>
 
               <div className="card-actions">
-                <button
-                  type="button"
+                <Link
+                  to="/login"
                   className="btn btn-primary"
-                  onClick={() => loginWithRedirect()}
                 >
                   Continue to sign in
-                </button>
+                </Link>
               </div>
             </div>
           </section>

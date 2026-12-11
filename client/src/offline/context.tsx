@@ -64,26 +64,46 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const account = user?.sub ? `${API_URL}|${user.sub}` : undefined;
   const transport = useCallback(async (endpoint: string, options: RequestInit = {}) => {
     if (!auth.isAuthenticated) throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
-    // Renew the Auth0 session before obtaining the ID token used by this API.
-    try {
-      await auth.getAccessTokenSilently();
-    } catch (error) {
-      console.error("[auth] Session renewal failed", error);
-      reportError(error, { source: "auth" });
-      if (error && typeof error === "object" && "error" in error &&
-        ["login_required", "consent_required", "missing_refresh_token"].includes(String(error.error))) {
-        throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
+    const acquire = async (force = false) => {
+      try {
+        await auth.getAccessTokenSilently({ cacheMode: force ? "off" : "on", timeoutInSeconds: 15 });
+      } catch (error) {
+        console.error("[auth] Session renewal failed", error);
+        reportError(error, { source: "auth" });
+        if (error && typeof error === "object" && "error" in error &&
+          ["login_required", "interaction_required", "consent_required", "missing_refresh_token", "invalid_grant"].includes(String(error.error))) {
+          throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
+        }
+        throw error;
       }
-      throw error;
+      const claims = await auth.getIdTokenClaims();
+      if (!claims?.__raw) throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
+      if (claims.sub !== auth.user?.sub) throw new ApiRequestError("Account changed. Sign in to the original account to sync its local changes.", 401);
+      return claims;
+    };
+    let claims = await acquire();
+    let refreshed = false;
+    // Access tokens and ID tokens have separate lifetimes and cache entries.
+    if (!claims.exp || claims.exp <= Date.now() / 1000 + 30) {
+      claims = await acquire(true);
+      refreshed = true;
     }
-    const claims = await auth.getIdTokenClaims();
-    if (!claims?.__raw) throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
-    if (claims.sub !== auth.user?.sub) throw new ApiRequestError("Account changed. Sign in to the original account to sync its local changes.", 401);
+    if (!claims.exp || claims.exp <= Date.now() / 1000) {
+      throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
+    }
     console.debug("[auth] API token acquisition", { tokenSource: "id-token", hasToken: true });
     try {
       return await callApi(endpoint, { ...options, token: claims.__raw });
     } catch (error) {
       if (isAuthenticationFailure(error)) {
+        if (!refreshed && navigator.onLine) {
+          const renewed = await acquire(true);
+          try {
+            return await callApi(endpoint, { ...options, token: renewed.__raw });
+          } catch (retryError) {
+            if (!isAuthenticationFailure(retryError)) throw retryError;
+          }
+        }
         throw new ApiRequestError("Sign in again to sync. Your local changes are still saved.", 401);
       }
       throw error;

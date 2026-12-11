@@ -15,7 +15,7 @@ Use the domain without `https://`, such as `your-domain.auth0.com`.
 
 ## Enable email-code sign-in
 
-The website defaults to Auth0's legacy passwordless `email` connection for all sign-in and reauthentication buttons.
+The website's **Login** link opens `/login`, with separate passkey, email-code, and Gmail choices. Email-code login explicitly selects Auth0's legacy passwordless `email` connection.
 
 1. In **Authentication > Passwordless**, enable **Email** and configure one-time codes, not magic links, for New Universal Login.
 2. In the Email connection's **Applications** tab, enable your Single Page Application.
@@ -28,6 +28,28 @@ Signed-out visitors to platform or group invite links can choose **Log in** or *
 Keep the existing database connection and users. Legacy email passwordless creates a separate identity even when the email matches a database account; it does not automatically link accounts. Before migrating existing users, securely link their identities with proof of ownership of both accounts, preserving the original database identity as primary. The app uses the token's `sub` to identify users, so an unlinked identity will not have access to the original expense data.
 
 This connection provides email codes, not database passkeys. Explicitly selecting `email` also prompts for authentication rather than reusing an existing Auth0 SSO session. See [Passwordless with Universal Login](https://auth0.com/docs/authenticate/passwordless/passwordless-with-universal-login).
+
+## Enable Gmail and passkeys
+
+Enable the `google-oauth2` connection and the passkey-enabled database connection for the same SPA. Use your own production Google OAuth credentials rather than Auth0 development keys.
+
+The default passkey connection name is `Username-Password-Authentication`; set `VITE_AUTH0_PASSKEY_CONNECTION` at build time if yours differs. Enable passkeys with the button/autofill UI and progressive enrollment on that database connection. Keep New Universal Login and Identifier First enabled. Do not pass `login_hint` to passkey authentication: Auth0 skips the identifier/passkey screen when that parameter is present.
+
+Deploy [`server/auth0/login-methods.cjs`](https://github.com/loic294/open-expense-splitter/blob/main/server/auth0/login-methods.cjs) as a Node 22 **Login / Post Login** Action and append it to the existing login flow without removing other Actions. It adds a signed `https://open-expense-splitter.loicba.me/passkey-authenticated` claim only when Auth0 reports passkey authentication. Profile setup checks this claim before reporting a passkey as added; password-only authentication cannot satisfy it.
+
+## Link login methods without moving expense data
+
+**Profile > Login methods** uses Auth0's [user-initiated client-side linking](https://auth0.com/docs/manage-users/user-accounts/user-account-linking/user-initiated-account-linking-client-side-implementation). Account linking availability depends on your Auth0 plan.
+
+The first popup reauthenticates the current account with `prompt=login`, `max_age=0`, and a delegated Management API token scoped only to `update:current_user_identities`. Its verified subject must match the app's current subject. A second, separately initiated popup authenticates the connection being added. Auth0 validates both proofs and the ID-token audience when linking with `link_with`. Separate memory-only SDK clients keep these temporary credentials out of the application's persisted session.
+
+The new login's email address must be verified. No identity is selected or linked just because email addresses match. The existing app identity remains primary, including for Gmail-first accounts adding email codes or passkeys. If the secondary subject already has an application profile, linking stops to avoid stranding its expense data. This flow does not merge existing expense accounts, migrate identities automatically, or grant tenant-wide Management API access to the SPA.
+
+## Enable online session renewal
+
+Add the exact frontend origin to **Allowed Web Origins** and **Allowed Origins (CORS)**, in addition to the callback and logout lists. Enable the SPA's **Refresh Token** grant with rotating, expiring refresh tokens. The frontend requests offline access through `useRefreshTokens` and retains iframe fallback for sessions created before refresh tokens were enabled.
+
+The authentication cookie's 30-day check window matches the public deployment's maximum refresh-token lifetime; idle and absolute token expiry still apply. The app checks the ID token's own expiry separately from the access-token cache, forces renewal when needed, and retries an API 401 only once. Silent Auth0 requests and API fetches have time limits. Failure offers sign-in recovery without clearing offline data. The service worker caches static app files, not authenticated API responses.
 
 ## Put the settings in the project
 

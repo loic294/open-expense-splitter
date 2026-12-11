@@ -95,7 +95,7 @@ test("signed-out invite recipients can log in or sign up, return, and explicitly
         }],
       });
       for (const type of ["platform", "group"]) {
-        for (const action of ["Log in", "Create account"]) {
+        for (const action of ["Login with one-time password", "Create account"]) {
           const page = await browser.newPage();
           const invitePath = `/invites/${type}/invite-token?source=email#accept`;
           let detailRequests = 0;
@@ -122,6 +122,7 @@ test("signed-out invite recipients can log in or sign up, return, and explicitly
           const options = await page.evaluate(() =>
             JSON.parse(sessionStorage.getItem("loginOptions")!));
           assert.equal(options.appState.returnTo, invitePath);
+          assert.equal(options.authorizationParams.connection, "email");
           assert.equal(options.authorizationParams?.screen_hint, action === "Create account" ? "signup" : undefined);
           await page.evaluate((state) => {
             (window as unknown as { finishLogin: (state: unknown) => void }).finishLogin(state);

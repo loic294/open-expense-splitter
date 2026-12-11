@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ProfileFormCard from "../components/ProfileFormCard";
 import ThemeSettingsCard from "../components/ThemeSettingsCard";
+import LoginMethodsCard from "../components/LoginMethodsCard";
 import { useAppData } from "../context/AppDataContext";
 import { memberName } from "../utils/spending";
 
@@ -24,6 +25,7 @@ export default function ProfilePage() {
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">Profile</h1>
       <ThemeSettingsCard />
+      <LoginMethodsCard />
       <ProfileFormCard
         initialProfile={profile}
         saving={saving}

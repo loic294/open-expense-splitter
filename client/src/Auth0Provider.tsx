@@ -38,11 +38,15 @@ export const Auth0ProviderWrapper: React.FC<Auth0ProviderWrapperProps> = ({
       domain={domain}
       clientId={clientId}
       cacheLocation="localstorage"
+      useRefreshTokens
+      useRefreshTokensFallback
+      authorizeTimeoutInSeconds={15}
+      httpTimeoutInSeconds={15}
+      sessionCheckExpiryDays={30}
       onRedirectCallback={onRedirectCallback}
       authorizationParams={{
         redirect_uri: redirectUri,
         scope: "openid profile email",
-        connection: "email",
       }}
     >
       {children}

@@ -1,4 +1,4 @@
-const unauthenticatedPaths = new Set(["/", "/terms", "/privacy"]);
+const unauthenticatedPaths = new Set(["/", "/login", "/terms", "/privacy"]);
 
 export function isInvitePath(pathname: string) {
   return /^\/invites\/(?:platform|group)\/[^/]+\/?$/.test(pathname);

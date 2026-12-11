@@ -12,6 +12,16 @@ Use the invitation controls on **Profile** to create a link, then share it yours
 
 Invitations and contact changes require internet.
 
+## Add login methods
+
+Open **Profile > Login methods** to add a Gmail account, an email one-time code, or a passkey. This also lets someone who first signed in with Gmail add email-code and passkey login without creating a separate expense account.
+
+First verify the account you are currently using in the Auth0 window. Then choose **Continue** to authenticate the method to add. For passkeys, choose **Create passkey** and finish Auth0's enrollment, or **Use existing passkey**. A password-only login does not complete passkey setup.
+
+The original account and its expenses stay unchanged. Linking is refused if the other login already has a separate expense profile; existing expense accounts are not merged. Never create a second expense account before adding its login method here. The new login's email address must be verified.
+
+These controls require internet and permission to open Auth0 popup windows.
+
 ## Choose a theme
 
 Use the appearance controls to choose a theme. **System** follows your device's light or dark setting.

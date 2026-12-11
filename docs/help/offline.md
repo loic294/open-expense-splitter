@@ -20,7 +20,7 @@ Creating groups, invitations, membership changes, and CSV imports still need int
 
 ## Reconnect and sync
 
-Keep the app open after reconnecting. Changes are sent in order, including changes saved before a reload. Sign in again if your session expired.
+Keep the app open after reconnecting. Changes are sent in order, including changes saved before a reload. While online, the app renews expired tokens automatically and retries an unauthorized request once with a fresh token. If the Auth0 session or refresh token can no longer be renewed, choose **Sign in again** and select your login method. A stalled sign-in check offers recovery instead of leaving the loading screen indefinitely.
 
 The app retries its connection even when no changes are pending. A sign-in warning clears after a successful sync; if it persists, use **Sign in again**. Your pending changes stay saved on this device.
 

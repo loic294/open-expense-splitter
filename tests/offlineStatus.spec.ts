@@ -46,7 +46,7 @@ test("offline banner recovers from an unauthorized snapshot without pending chan
             const auth = {
               isAuthenticated: true, user: { sub: "banner-test" },
               getAccessTokenSilently: async () => "access-token",
-              getIdTokenClaims: async () => ({ sub: "banner-test", __raw: "id-token" }),
+              getIdTokenClaims: async () => ({ sub: "banner-test", __raw: "id-token", exp: Date.now() / 1000 + 3600 }),
               loginWithRedirect: async () => {}
             };
             export const useAuth0 = () => auth;
