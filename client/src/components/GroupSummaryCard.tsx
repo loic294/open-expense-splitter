@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useApiCall } from "../api";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
 import ReportInsightsCard from "./ReportInsightsCard";
+import MemberAvatar from "./MemberAvatar";
 import type { Group, GroupMember, Transaction } from "../types";
 import {
   buildGroupExpenseSummary,
@@ -18,23 +19,10 @@ import {
   normalizeTransaction,
 } from "../utils/spending";
 
-function memberInitial(member: GroupMember) {
-  const label = memberName(member).trim();
-  return label ? label[0].toUpperCase() : "U";
-}
-
-function MemberIdentity({ member }: { member: GroupMember }) {
+function MemberIdentity({ member, group }: { member: GroupMember; group: Group }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="avatar">
-        <span className="w-6 rounded-full bg-base-200 text-[10px] font-medium text-base-content/70 flex items-center justify-center overflow-hidden">
-          {member.picture ? (
-            <img src={member.picture} alt="" aria-hidden="true" />
-          ) : (
-            memberInitial(member)
-          )}
-        </span>
-      </span>
+      <MemberAvatar decorative member={member} groupId={group.id} memberIds={group.members.map((entry) => entry.id)} size="sm" />
       <span>{memberName(member)}</span>
     </span>
   );
@@ -406,7 +394,7 @@ export default function GroupSummaryCard({
                   className="rounded-md border border-base-300 p-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 break-words">
-                    <MemberIdentity member={member} />
+                    <MemberIdentity member={member} group={group} />
                     <span className={`${tone} text-sm font-medium`}>
                       {net > 0.01
                         ? `is owed ${currencyLabel(net, displayCurrency)}`
@@ -442,7 +430,7 @@ export default function GroupSummaryCard({
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         {from ? (
-                          <MemberIdentity member={from} />
+                          <MemberIdentity member={from} group={group} />
                         ) : (
                           <span>Unknown</span>
                         )}
@@ -452,7 +440,7 @@ export default function GroupSummaryCard({
                         </span>
                         <span className="text-base-content/70">to</span>
                         {to ? (
-                          <MemberIdentity member={to} />
+                          <MemberIdentity member={to} group={group} />
                         ) : (
                           <span>Unknown</span>
                         )}

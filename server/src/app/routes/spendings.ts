@@ -15,6 +15,8 @@ import { getBatchMembers, getBatchMemberIds } from "../db/members";
 import { getSpendingsForBatch, getSpending } from "../db/spendings";
 import type { D1PreparedStatement } from "../../platform/sql-adapter";
 import { delegatedExpenseError } from "../utils/expenseInput";
+import { splitValidationError } from "../utils/splitValidation";
+import { localCalendarDate, type CsvDateOptions } from "../utils/csvDates";
 
 export function createSpendingsRouter({ db }: RouteDeps) {
   const router = new Hono<HonoCtx>();
@@ -158,6 +160,8 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         rows?: CsvImportRow[];
         currency?: string;
         paidByIdMapping?: Record<string, string>;
+        defaultMemberIds?: string[];
+        dateOptions?: CsvDateOptions;
       }>();
       if (!body.batchId) return c.json({ error: "batchId is required" }, 400);
       if (!(await canAccessBatch(db, userId, body.batchId)))
@@ -167,14 +171,28 @@ export function createSpendingsRouter({ db }: RouteDeps) {
 
       const importCurrency = normalizeCurrency(body.currency);
       const members = await getBatchMembers(db, body.batchId);
+      const defaultMemberIds = body.defaultMemberIds ?? members.map((member) => member.id);
+      if (!Array.isArray(defaultMemberIds) || new Set(defaultMemberIds).size !== defaultMemberIds.length ||
+          defaultMemberIds.some((id) => !members.some((member) => member.id === id))) {
+        return c.json({ error: "Default participants must be unique members of this group." }, 400);
+      }
+      const dateOptions = body.dateOptions ?? { referenceDate: localCalendarDate(), dateFormat: "day-first" };
       const paidByIdMapping = body.paidByIdMapping || {};
       const insertedIds: string[] = [];
       let skipped = 0;
       const stmts: D1PreparedStatement[] = [];
 
       for (const row of rows) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const sanitized = sanitizeImportRow(row, members as any, userId);
+        let sanitized: ReturnType<typeof sanitizeImportRow>;
+        let split: ReturnType<typeof parseSplitFromCsv>;
+        try {
+          sanitized = sanitizeImportRow(row, members, userId, dateOptions);
+          if (sanitized) split = parseSplitFromCsv(sanitized.splitValues, sanitized.splitPeople,
+            members, paidByIdMapping, defaultMemberIds, sanitized.amount);
+        } catch (error) {
+          console.error("[POST /api/spendings/import] Invalid row:", error);
+          return c.json({ error: `Row ${insertedIds.length + skipped + 1}: ${error instanceof Error ? error.message : "Invalid import data"}` }, 400);
+        }
         if (!sanitized) {
           skipped++;
           continue;
@@ -184,12 +202,6 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         const rowCurrency = sanitized.currency
           ? normalizeCurrency(sanitized.currency)
           : importCurrency;
-        const split = parseSplitFromCsv(
-          sanitized.splitValues,
-          sanitized.splitPeople,
-          members as any,
-          paidByIdMapping,
-        );
         stmts.push(
           db
             .prepare(
@@ -260,6 +272,11 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         return c.json({ error: "Forbidden" }, 403);
 
       const batchMemberIds = await getBatchMemberIds(db, body.batchId);
+      const splitError = splitValidationError(body.amount ?? 0, body.splitType || "equal", body.splitData, batchMemberIds);
+      if (splitError) {
+        console.warn("[POST /api/spendings] Invalid split:", splitError);
+        return c.json({ error: splitError }, 400);
+      }
       if (auth.apiScopes !== undefined) {
         const error = delegatedExpenseError(body, batchMemberIds);
         if (error) return c.json({ error }, 400);
@@ -346,15 +363,15 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         if (body.batchId !== undefined && body.batchId !== existing.batch_id) {
           return c.json({ error: "Delegated updates cannot move expenses between groups" }, 400);
         }
-        body = {
-          batchId: existing.batch_id, amount: existing.amount, name: existing.name,
-          description: existing.details || "", currency: existing.currency,
-          transactionDate: existing.transaction_date, category: existing.category || "",
-          tags: existing.tags || "", paidById: existing.paid_by_id,
-          splitType: existing.split_type, splitData: existing.split_data,
-          ...body,
-        };
       }
+      body = {
+        batchId: existing.batch_id, amount: existing.amount, name: existing.name,
+        description: existing.details || "", currency: existing.currency,
+        transactionDate: existing.transaction_date, category: existing.category || "",
+        tags: existing.tags || "", paidById: existing.paid_by_id,
+        splitType: existing.split_type, splitData: existing.split_data,
+        ...body,
+      };
 
       const batchId = body.batchId || existing.batch_id;
       if (!batchId) return c.json({ error: "batchId is required" }, 400);
@@ -362,6 +379,11 @@ export function createSpendingsRouter({ db }: RouteDeps) {
         return c.json({ error: "Forbidden" }, 403);
 
       const batchMemberIds = await getBatchMemberIds(db, batchId);
+      const splitError = splitValidationError(body.amount ?? 0, body.splitType || "equal", body.splitData, batchMemberIds);
+      if (splitError) {
+        console.warn("[PATCH /api/spendings/:id] Invalid split:", splitError);
+        return c.json({ error: splitError }, 400);
+      }
       if (auth.apiScopes !== undefined) {
         const error = delegatedExpenseError(body, batchMemberIds);
         if (error) return c.json({ error }, 400);

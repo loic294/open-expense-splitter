@@ -6,6 +6,7 @@ import { canAccessBatch } from "../db/batches";
 import { normalizeCurrency, SUPPORTED_CURRENCIES } from "../utils/currency";
 import { parseSplitData, serializeSplitData } from "../utils/splitData";
 import { validateThemePreferences, isThemeName } from "../utils/themes";
+import { splitValidationError } from "../utils/splitValidation";
 
 type Row = Record<string, string | number | null>;
 type Resource = {
@@ -21,7 +22,7 @@ function resourceFor(key: string, userId: string): Resource | null {
   if (!["profile", "mapping"].includes(kind) && (!id || !/^[a-zA-Z0-9_-]+$/.test(id))) return null;
   switch (kind) {
     case "profile":
-      return { table: "users", keys: { id: userId }, columns: ["name", "email", "picture", "theme", "custom_theme", "override_group_theme"] };
+      return { table: "users", keys: { id: userId }, columns: ["name", "email", "picture", "theme", "custom_theme", "override_group_theme", "onboarding_completed"] };
     case "spending":
       return { table: "spendings", keys: { id }, columns: ["batch_id", "name", "description", "details", "amount", "category", "tags", "currency", "date", "paid_by_id", "split_type", "split_data"] };
     case "group":
@@ -129,6 +130,7 @@ export function createOfflineRouter({ db }: RouteDeps) {
           : column === "theme" ? current?.theme ?? "system"
           : column === "custom_theme" ? current?.custom_theme ?? ""
           : column === "override_group_theme" ? current?.override_group_theme ?? 0
+          : column === "onboarding_completed" ? current?.onboarding_completed ?? 1
           : undefined;
         if (item !== null && typeof item !== "string" && typeof item !== "number") return c.json({ error: `Invalid ${column}` }, 400);
         value[column] = item;
@@ -141,6 +143,7 @@ export function createOfflineRouter({ db }: RouteDeps) {
         return c.json({ error: error instanceof Error ? error.message : "Invalid theme" }, 400);
       }
       if (table === "users" && !/^\S+@\S+\.\S+$/.test(String(value.email))) return c.json({ error: "Invalid email address" }, 400);
+      if (table === "users" && ![0, 1].includes(Number(value.onboarding_completed))) return c.json({ error: "Invalid guide completion" }, 400);
       if (table === "batches" && !String(value.name || "").trim()) return c.json({ error: "Group name is required" }, 400);
       if (table === "spendings") {
         if (String(value.batch_id) !== groupId) return c.json({ error: "Moving expenses between groups requires internet" }, 400);
@@ -148,7 +151,19 @@ export function createOfflineRouter({ db }: RouteDeps) {
         if (!members.includes(String(value.paid_by_id))) return c.json({ error: "Payer is no longer a group member" }, 400);
         if (typeof value.amount !== "number" || !Number.isFinite(value.amount)) return c.json({ error: "Invalid amount" }, 400);
         value.currency = normalizeCurrency(value.currency);
-        value.split_data = serializeSplitData(JSON.parse(String(value.split_data)));
+        let splitData: unknown;
+        try {
+          splitData = JSON.parse(String(value.split_data));
+        } catch (error) {
+          console.error("[POST /api/offline/sync] Invalid split JSON:", error);
+          return c.json({ error: "Invalid split data" }, 400);
+        }
+        const splitError = splitValidationError(value.amount, value.split_type, splitData, members);
+        if (splitError) {
+          console.warn("[POST /api/offline/sync] Invalid split:", splitError);
+          return c.json({ error: splitError }, 400);
+        }
+        value.split_data = serializeSplitData(splitData);
         value.name = String(value.name || "").trim() || "New transaction";
         value.description = value.name;
       }
@@ -156,6 +171,9 @@ export function createOfflineRouter({ db }: RouteDeps) {
     const comparable = (row: Row) => Object.fromEntries(Object.entries(row).filter(([field]) => !["created_at", "updated_at"].includes(field)));
     const currentFields = current && comparable(current);
     const baseFields = body.base && comparable(body.base);
+    if (table === "users" && baseFields && !("onboarding_completed" in baseFields)) {
+      baseFields.onboarding_completed = 1;
+    }
     const baseMatches = currentFields === null
       ? body.base === null
       : baseFields && Object.keys(currentFields).length === Object.keys(baseFields).length &&

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { ProfileForm } from "../types";
+import MemberAvatar from "./MemberAvatar";
 
 interface ProfileFormCardProps {
   initialProfile: ProfileForm;
@@ -50,17 +51,7 @@ export default function ProfileFormCard({
         <h2 className="card-title text-base">Profile</h2>
 
         <div className="flex items-center gap-3">
-          <div className="avatar">
-            <div className="w-14 rounded-md bg-base-200">
-              {form.picture ? (
-                <img src={form.picture} alt="" aria-hidden="true" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-base-content/50 text-sm">
-                  No image
-                </div>
-              )}
-            </div>
-          </div>
+          <MemberAvatar member={{ id: form.email, ...form }} size="lg" />
           <p className="text-sm text-base-content/70">
             Set your public profile details used inside the app.
           </p>

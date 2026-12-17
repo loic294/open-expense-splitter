@@ -6,6 +6,18 @@ Open **Profile**, edit your display name, and choose **Save profile**. This is t
 
 ![The profile page with display-name and appearance settings](/screenshots/profile.png)
 
+## Profile pictures and member colors
+
+Your Auth0 picture is imported on sign-in when your app profile has no picture.
+A picture you have chosen in **Profile** is preserved. You can also upload a
+picture or set its URL there.
+
+Without a working picture, the app shows initials on a contrasting colored
+avatar. Within a group, up to 12 members receive distinct fallback colors.
+Larger groups reuse colors and add a member number; names and initials remain
+available, so color is never the only identifier. Colors are consistent across
+that group's views but may differ between groups or change when membership changes.
+
 ## Connect with people
 
 Use the invitation controls on **Profile** to create a link, then share it yourself. Once the other person signs in and accepts, they become a known contact you can select when creating a group.

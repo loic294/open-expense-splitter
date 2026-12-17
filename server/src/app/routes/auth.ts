@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { HonoCtx, RouteDeps } from "../types";
 import { validateThemePreferences } from "../utils/themes";
+import { authProfilePicture } from "../utils/profilePictures";
 import {
   requireAuth,
   isUnauthorizedError,
@@ -37,7 +38,7 @@ export function createAuthRouter({ db }: RouteDeps) {
       const auth = requireAuth(c);
       const user = await db
         .prepare(
-          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, created_at FROM users WHERE auth0_id = ?",
+          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, onboarding_completed, created_at FROM users WHERE auth0_id = ?",
         )
         .bind(auth.sub)
         .first();
@@ -62,15 +63,15 @@ export function createAuthRouter({ db }: RouteDeps) {
       const userId = getUserIdFromSub(auth.sub);
       await db
         .prepare(
-          `INSERT INTO users (id, auth0_id, email, name, picture)
-       VALUES (?, ?, ?, ?, '')
+          `INSERT INTO users (id, auth0_id, email, name, picture, onboarding_completed)
+       VALUES (?, ?, ?, ?, ?, 0)
        ON CONFLICT(auth0_id) DO UPDATE SET
          email = COALESCE(users.email, excluded.email),
          name  = COALESCE(users.name,  excluded.name),
-         picture = COALESCE(users.picture, excluded.picture),
+         picture = COALESCE(NULLIF(TRIM(users.picture), ''), excluded.picture),
          updated_at = CURRENT_TIMESTAMP`,
         )
-        .bind(userId, auth.sub, auth.email, auth.email)
+        .bind(userId, auth.sub, auth.email, auth.name || auth.email, authProfilePicture(auth.picture))
         .run();
       return c.json({ message: "User created/updated", userId });
     } catch (err) {
@@ -83,6 +84,18 @@ export function createAuthRouter({ db }: RouteDeps) {
         },
         isUnauthorizedError(err) ? 401 : 500,
       );
+    }
+  });
+
+  router.post("/api/me/onboarding", async (c) => {
+    try {
+      const userId = getUserIdFromSub(requireAuth(c).sub);
+      const result = await db.prepare("UPDATE users SET onboarding_completed = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(userId).run();
+      if (!result.meta.changes) return c.json({ error: "User not found" }, 404);
+      return c.json(await db.prepare("SELECT id, name, email, picture, theme, custom_theme, override_group_theme, onboarding_completed FROM users WHERE id = ?").bind(userId).first());
+    } catch (error) {
+      console.error("[POST /api/me/onboarding] Error:", error);
+      return c.json({ error: isUnauthorizedError(error) ? "Unauthorized" : "Could not save guide completion" }, isUnauthorizedError(error) ? 401 : 500);
     }
   });
 
@@ -128,7 +141,7 @@ export function createAuthRouter({ db }: RouteDeps) {
 
       const updated = await db
         .prepare(
-          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, created_at, updated_at FROM users WHERE auth0_id = ?",
+          "SELECT id, auth0_id, email, name, picture, theme, custom_theme, override_group_theme, onboarding_completed, created_at, updated_at FROM users WHERE auth0_id = ?",
         )
         .bind(auth.sub)
         .first();

@@ -80,26 +80,7 @@ export default function GroupsPage() {
                           className="tooltip -ml-3 first:ml-0 hover:z-10"
                           data-tip={memberName(member)}
                         >
-                          <div className="avatar avatar-placeholder">
-                            <div className="w-8 rounded-full bg-base-200 text-base-content/70 ring-2 ring-base-100">
-                              {member.picture ? (
-                                <img
-                                  src={member.picture}
-                                  alt={memberName(member)}
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                />
-                              ) : (
-                                <span
-                                  role="img"
-                                  aria-label={memberName(member)}
-                                  className="text-xs font-medium"
-                                >
-                                  {memberName(member).trim()[0]?.toUpperCase() || "U"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                          <MemberAvatar member={member} groupId={group.id} memberIds={group.members.map((entry) => entry.id)} />
                         </li>
                       ))}
                       {group.members.length > MAX_VISIBLE_MEMBERS && (
@@ -143,3 +124,4 @@ export default function GroupsPage() {
     </div>
   );
 }
+import MemberAvatar from "../components/MemberAvatar";

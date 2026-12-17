@@ -18,6 +18,8 @@ export interface AuthContext {
   email: string;
   sub: string;
   apiScopes?: string[];
+  name?: string;
+  picture?: string;
 }
 
 const jwksClient = auth0Domain

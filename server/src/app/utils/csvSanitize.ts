@@ -1,4 +1,6 @@
 import type { CsvImportRow } from "../types";
+import { localCalendarDate, normalizeCsvDate, type CsvDateOptions } from "./csvDates";
+import { splitValidationError } from "./splitValidation";
 
 export function sanitizeTextValue(value: unknown, maxLength = 200): string {
   if (typeof value !== "string") return "";
@@ -27,23 +29,15 @@ export function sanitizeAmountValue(value: unknown): number | null {
     : null;
 }
 
-export function sanitizeDateValue(value: unknown): string {
-  if (typeof value !== "string") return new Date().toISOString();
-  const raw = value.trim();
-  if (!raw) return new Date().toISOString();
-  const direct = new Date(raw);
-  if (!Number.isNaN(direct.getTime())) return direct.toISOString();
-  const m = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (m) {
-    const fb = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
-    if (!Number.isNaN(fb.getTime())) return fb.toISOString();
-  }
-  return new Date().toISOString();
+export function sanitizeDateValue(value: unknown, options: CsvDateOptions = {
+  referenceDate: localCalendarDate(), dateFormat: "day-first",
+}): string {
+  return normalizeCsvDate(value, options);
 }
 
 export function resolvePaidById(
   value: unknown,
-  members: Array<{ id: string; email: string; name: string | null }>,
+  members: Array<{ id: string; email: string | null; name: string | null }>,
   fallbackUserId: string,
 ): string {
   if (typeof value !== "string" || !value.trim())
@@ -52,7 +46,7 @@ export function resolvePaidById(
   const matched = members.find(
     (m) =>
       m.id.toLowerCase() === norm ||
-      m.email.toLowerCase() === norm ||
+      m.email?.toLowerCase() === norm ||
       (m.name && m.name.toLowerCase() === norm),
   );
   return matched?.id || members[0]?.id || fallbackUserId;
@@ -60,8 +54,9 @@ export function resolvePaidById(
 
 export function sanitizeImportRow(
   row: CsvImportRow,
-  members: Array<{ id: string; email: string; name: string | null }>,
+  members: Array<{ id: string; email: string | null; name: string | null }>,
   fallbackUserId: string,
+  dateOptions?: CsvDateOptions,
 ): {
   amount: number;
   name: string;
@@ -80,7 +75,7 @@ export function sanitizeImportRow(
     amount,
     name: sanitizeTextValue(row.name, 120) || "Imported transaction",
     details: sanitizeTextValue(row.description, 300),
-    transactionDate: sanitizeDateValue(row.transactionDate),
+    transactionDate: sanitizeDateValue(row.transactionDate, dateOptions),
     category: sanitizeTextValue(row.category, 80) || null,
     tags: sanitizeTextValue(row.tags, 120) || null,
     currency: sanitizeTextValue(row.currency, 20) || null,
@@ -93,18 +88,23 @@ export function sanitizeImportRow(
 export function parseSplitFromCsv(
   splitValuesStr: string | null,
   splitPeopleStr: string | null,
-  members: Array<{ id: string; email: string; name: string | null }>,
+  members: Array<{ id: string; email: string | null; name: string | null }>,
   paidByIdMapping: Record<string, string>,
+  defaultMemberIds = members.map((member) => member.id),
+  amount?: number,
 ): {
   type: "equal" | "amount" | "percent";
   data: { includedMemberIds: string[]; values: Record<string, number> } | null;
 } {
-  // If no split data provided, return equal split with no data
-  if (!splitValuesStr || !splitPeopleStr) {
-    return { type: "equal", data: null };
+  if (!splitPeopleStr?.trim()) {
+    if (splitValuesStr?.trim()) throw new Error("Split values require split people.");
+    const data = { includedMemberIds: defaultMemberIds, values: {} };
+    const error = splitValidationError(amount ?? 0, "equal", data, members.map((member) => member.id));
+    if (error) throw new Error(error);
+    return { type: "equal", data };
   }
 
-  const valuesParts = splitValuesStr
+  const valuesParts = (splitValuesStr || "")
     .split(";")
     .map((v) => v.trim())
     .filter((v) => v.length > 0);
@@ -114,16 +114,16 @@ export function parseSplitFromCsv(
     .filter((p) => p.length > 0);
 
   // Lists must have same length
-  if (valuesParts.length !== peopleParts.length || valuesParts.length === 0) {
-    return { type: "equal", data: null };
+  if (valuesParts.length && valuesParts.length !== peopleParts.length) {
+    throw new Error("Split values and people must have the same number of entries.");
   }
 
   // Parse values as numbers
   const parsedValues: number[] = [];
   for (const val of valuesParts) {
-    const num = parseFloat(val.replace(/,/g, ".").replace(/%/g, ""));
-    if (Number.isNaN(num) || num < 0) {
-      return { type: "equal", data: null };
+    const num = Number(val.replace(/,/g, ".").replace(/%$/, ""));
+    if (!Number.isFinite(num) || num < 0) {
+      throw new Error("Invalid split value.");
     }
     parsedValues.push(num);
   }
@@ -135,7 +135,7 @@ export function parseSplitFromCsv(
   for (let i = 0; i < peopleParts.length; i++) {
     const person = peopleParts[i];
     // First try paidByIdMapping, then try direct member lookup
-    let memberId = paidByIdMapping[person];
+    let memberId: string | undefined = paidByIdMapping[person];
     if (!memberId) {
       const member = members.find(
         (m) =>
@@ -145,22 +145,26 @@ export function parseSplitFromCsv(
       );
       memberId = member?.id;
     }
-    if (!memberId) {
-      // If we can't resolve a person, fall back to equal split
-      return { type: "equal", data: null };
+    if (!memberId || !members.some((member) => member.id === memberId)) {
+      throw new Error(`Unknown split person "${person}". Map them to a group member.`);
     }
     if (!includedMemberIds.includes(memberId)) {
       includedMemberIds.push(memberId);
     }
-    values[memberId] = (values[memberId] || 0) + parsedValues[i];
+    if (valuesParts.length) values[memberId] = (values[memberId] || 0) + parsedValues[i];
   }
 
   // Determine split type: if any value looks like percent, assume percent; otherwise amount
   const isPercent = valuesParts.some((v) => v.includes("%"));
-  const splitType = isPercent ? "percent" : "amount";
+  if (isPercent && valuesParts.some((value) => !value.endsWith("%"))) throw new Error("Do not mix percentages and amounts.");
+  const splitType = !valuesParts.length ? "equal" : isPercent ? "percent" : "amount";
+  const data = { includedMemberIds, values };
+  const error = splitValidationError(amount ?? (splitType === "amount"
+    ? Object.values(values).reduce((sum, value) => sum + value, 0) : 0), splitType, data, members.map((member) => member.id));
+  if (error) throw new Error(error);
 
   return {
     type: splitType,
-    data: { includedMemberIds, values },
+    data,
   };
 }

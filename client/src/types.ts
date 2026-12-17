@@ -21,6 +21,7 @@ export interface ProfileForm {
   theme?: ThemeName;
   custom_theme?: string;
   override_group_theme?: number;
+  onboarding_completed?: number;
 }
 
 export interface GroupMember {

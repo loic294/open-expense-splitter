@@ -1,5 +1,5 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import logo from "../assets/OpenExpenseSplitterLogo.svg";
 import { useAppData } from "../context/AppDataContext";
@@ -7,6 +7,9 @@ import NavbarActionsContext from "../context/NavbarActionsContext";
 import Footer from "./Footer";
 import OfflineStatus from "./OfflineStatus";
 import { useOffline } from "../offline/context";
+import MemberAvatar from "./MemberAvatar";
+import OnboardingGuide from "./OnboardingGuide";
+import { isInvitePath } from "../utils/authRoutes";
 
 export default function AppShell() {
   const { logout } = useAuth0();
@@ -19,6 +22,7 @@ export default function AppShell() {
     getGroupById,
     getPreferredGroupId,
     rememberGroupId,
+    completeOnboarding,
   } = useAppData();
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,7 +32,14 @@ export default function AppShell() {
   );
   const groupsDropdownRef = useRef<HTMLDetailsElement>(null);
   const userDropdownRef = useRef<HTMLDetailsElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [replayGuide, setReplayGuide] = useState(false);
+  const restoreGuideFocus = useCallback(() => {
+    const summary = userDropdownRef.current?.querySelector("summary");
+    if (summary?.getClientRects().length) summary.focus();
+    else menuToggleRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -68,6 +79,7 @@ export default function AppShell() {
             </button>
 
             <button
+              ref={menuToggleRef}
               type="button"
               className="btn btn-ghost btn-square md:hidden"
               aria-label={mobileMenuOpen ? "Close main menu" : "Open main menu"}
@@ -197,29 +209,15 @@ export default function AppShell() {
                   className="btn min-h-11 md:min-h-8 md:btn-sm gap-2"
                   aria-label={`User profile menu for ${profile.name || profile.email || user?.name || user?.email || "user"}`}
                 >
-                  <div className="avatar">
-                    <div className="w-6 rounded-md bg-base-200">
-                      {profile.picture ? (
-                        <img src={profile.picture} alt="" aria-hidden="true" />
-                      ) : (
-                        <div
-                          aria-hidden="true"
-                          className="w-full h-full flex items-center justify-center text-[10px] text-base-content/50"
-                        >
-                          {(profile.name ||
-                            profile.email ||
-                            user?.name ||
-                            user?.email ||
-                            "U")[0].toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <MemberAvatar member={{ id: user?.sub || profile.email, ...profile }} size="sm" />
                   <span className="text-sm text-base-content/70 hidden sm:inline max-w-40 truncate">
                     {profile.name || profile.email || user?.name || user?.email}
                   </span>
                 </summary>
                 <ul className="menu dropdown-content right-0 z-50 mt-2 w-52 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-2 shadow-sm">
+                  <li>
+                    <button type="button" onClick={() => { closeDropdowns(); setReplayGuide(true); }}>Getting started guide</button>
+                  </li>
                   <li>
                     <button
                       type="button"
@@ -253,6 +251,12 @@ export default function AppShell() {
           </div>
         </header>
         <OfflineStatus />
+        {!bootstrapping && !!profile.email && !isInvitePath(location.pathname) &&
+          (replayGuide || profile.onboarding_completed === 0) &&
+          <OnboardingGuide restoreFocus={restoreGuideFocus} onComplete={async () => {
+            if (profile.onboarding_completed === 0) await completeOnboarding();
+            setReplayGuide(false);
+          }} />}
 
         <main id="main-content" className="w-full p-3 md:p-4 flex-1">
           {bootstrapping ? (

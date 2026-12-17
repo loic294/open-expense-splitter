@@ -38,6 +38,7 @@ interface AppDataContextValue {
   acceptGroupInvite: (token: string) => Promise<{ groupId: string }>;
   refreshProfile: () => Promise<ProfileForm | null>;
   saveProfile: (profile: ProfileForm) => Promise<ProfileForm>;
+  completeOnboarding: () => Promise<void>;
   saveGroupTheme: (groupId: string, theme: ThemeName) => Promise<void>;
   refreshGroups: () => Promise<Group[]>;
   saveGroup: (
@@ -74,6 +75,7 @@ function normalizeProfile(profile: Partial<ProfileForm>): ProfileForm {
     theme: profile.theme || "system",
     custom_theme: profile.custom_theme || "",
     override_group_theme: profile.override_group_theme || 0,
+    onboarding_completed: profile.onboarding_completed ?? 1,
   };
 }
 
@@ -137,6 +139,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
     [apiCall],
   );
+  const completeOnboarding = useCallback(async () => {
+    const updated = await apiCall("/api/me/onboarding", { method: "POST" });
+    setProfile(normalizeProfile(updated));
+  }, [apiCall]);
 
   const refreshGroups = useCallback(async () => {
     try {
@@ -376,6 +382,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       acceptGroupInvite,
       refreshProfile,
       saveProfile,
+      completeOnboarding,
       saveGroupTheme,
       refreshGroups,
       saveGroup,
@@ -402,6 +409,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       saveProfile,
       saveGroupTheme,
+      completeOnboarding,
       refreshGroups,
       saveGroup,
       getGroupById,

@@ -88,7 +88,9 @@ test("capture real feature screens with fictional sample expenses", async ({ pag
   await page.getByRole("tab", { name: "Group summary", exact: true }).click();
   await page.getByRole("button", { name: /^Split:/ }).first().dblclick();
   await expect(page.getByRole("heading", { name: "Advanced split" })).toBeVisible();
-  await page.getByRole("dialog").locator("select").selectOption("percent");
+  await page.getByRole("dialog").getByRole("combobox").filter({
+    has: page.locator('option[value="percent"]'),
+  }).selectOption("percent");
   const shares = page.getByRole("dialog").getByRole("spinbutton");
   await shares.nth(0).fill("50");
   await shares.nth(1).fill("25");
@@ -112,6 +114,11 @@ test("capture real feature screens with fictional sample expenses", async ({ pag
   await page.goto("/profile");
   await expect(page.getByPlaceholder("Your display name", { exact: true })).toHaveValue("Alex");
   await capture("profile");
+  await page.getByLabel("User profile menu for Alex", { exact: true }).click();
+  await page.getByRole("button", { name: "Getting started guide", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Open Expense Splitter" })).toBeVisible();
+  await capture("onboarding", page.getByRole("dialog").locator(".modal-box"));
+  await page.getByRole("button", { name: "Skip guide", exact: true }).click();
   await page.getByLabel("Choose theme: system", { exact: true }).click();
   await capture("themes", page.locator("section").filter({ has: page.getByRole("heading", { name: "Appearance", exact: true }) }));
   await page.keyboard.press("Escape");

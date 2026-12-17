@@ -2,6 +2,16 @@
 
 Open Expense Splitter keeps a list of shared expenses and works out who owes whom. Use a separate group for each trip, household, or event.
 
+New accounts see a short guide after their first sign-in. It explains groups,
+payers and participants, and CSV import. Choose **Skip guide** or **Done** to
+remember completion for your account across devices, including when saved offline
+and synced later. Existing accounts do not see it automatically.
+
+To replay it, open the user profile menu and choose **Getting started guide**.
+The guide waits until you leave an invitation confirmation page.
+
+![The introductory guide explaining groups and shared expenses](/screenshots/onboarding.png)
+
 ## Your first group
 
 1. [Open the app](https://open-expense-splitter.loicba.me) and choose **Login with Auth0**. Auth0 is the sign-in service; use the same sign-in method each time.

@@ -4,6 +4,8 @@ import type {
   SplitData,
   Transaction,
 } from "../types";
+import { allocateSplitValues } from "../../../server/src/app/utils/splitValidation";
+export { allocateSplitValues, splitValidationError } from "../../../server/src/app/utils/splitValidation";
 export { buildGroupExpenseSummary } from "../../../server/src/app/utils/expenseSummary";
 
 export const SUPPORTED_CURRENCIES = [
@@ -152,12 +154,12 @@ export function splitLabel(transaction: Transaction, members: GroupMember[]) {
     return "Equal";
   }
 
-  const equalShare = (100 / includedCount).toFixed(2);
+  const shares = allocateSplitValues(includedIds, 100);
   return includedIds
     .map((memberId) => {
       const member = memberById.get(memberId);
       const label = member ? memberName(member) : memberId;
-      return `${label} ${equalShare}%`;
+      return `${label} ${shares[memberId].toFixed(2)}%`;
     })
     .join("; ");
 }

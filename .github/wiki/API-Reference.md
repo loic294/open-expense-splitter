@@ -55,6 +55,7 @@ Returns the current authenticated user's profile.
   "email": "user@example.com",
   "name": "User Name",
   "picture": "https://...",
+  "onboarding_completed": 1,
   "auth0_id": "auth0|...",
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-01T00:00:00Z"
@@ -67,17 +68,32 @@ Returns the current authenticated user's profile.
 POST /api/auth/login
 ```
 
-Creates or updates user on login.
+Creates or updates the user on login. Name, email, and picture come from verified
+Auth0 token claims, not request-body profile fields. A provider picture fills only
+an absent/empty app picture; a custom picture is preserved.
 
-**Request Body:**
+### Complete the introductory guide
 
-```json
-{
-  "email": "user@example.com",
-  "name": "User Name",
-  "picture": "https://..."
-}
 ```
+POST /api/me/onboarding
+```
+
+No body is required. Marks the current account's guide complete without changing
+other profile fields, and returns the updated profile. Completion is idempotent.
+Existing accounts migrate as complete; newly created app accounts start incomplete.
+
+### CSV import options
+
+`POST /api/spendings/import` accepts `defaultMemberIds` (unique current group
+member IDs) and `dateOptions`, for example
+`{"referenceDate":"2026-12-17","dateFormat":"day-first"}`. Use `month-first` for
+MM/DD dates. The browser supplies its local calendar day captured on file selection.
+Missing dates use that day; yearless dates use its year. Explicit ISO dates keep
+their calendar date.
+
+Default participants apply only to rows without split people. Explicit unknown
+people, invalid dates, or allocations that do not total 100% / the expense amount
+return 400 before any rows are inserted.
 
 ---
 

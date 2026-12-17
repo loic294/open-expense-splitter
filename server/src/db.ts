@@ -138,6 +138,7 @@ export function initializeDB() {
     ["users", "theme", "TEXT NOT NULL DEFAULT 'system'"],
     ["users", "custom_theme", "TEXT NOT NULL DEFAULT ''"],
     ["users", "override_group_theme", "INTEGER NOT NULL DEFAULT 0"],
+    ["users", "onboarding_completed", "INTEGER NOT NULL DEFAULT 1"],
     ["batches", "theme", "TEXT NOT NULL DEFAULT 'system'"],
   ]) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];

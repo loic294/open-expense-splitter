@@ -1,5 +1,5 @@
 import { parseTags } from "../utils/tags";
-import { normalizeCurrency, SUPPORTED_CURRENCIES } from "../utils/spending";
+import { normalizeCurrency, SUPPORTED_CURRENCIES, splitValidationError } from "../utils/spending";
 import { readLocalData, updateLocalData, type LocalData, type Operation, type Row, type Snapshot } from "./store";
 import type { callApi } from "../api";
 import type { Group, ProfileForm, SplitData, TemporaryMemberInput } from "../types";
@@ -109,7 +109,8 @@ function operationFor(endpoint: string, method: string, body: MutationBody, data
     const batchId = String(body.batchId || existing?.batch_id || "");
     if (!snapshot.cache[`/api/spendings?batchId=${encodeURIComponent(batchId)}`]) throw new Error("Open this group online before editing it offline.");
     const groups = snapshot.cache["/api/groups"] as { batches: Group[] };
-    const paidById = body.paidById || groups.batches.find((group) => group.id === batchId)?.members[0]?.id;
+    const memberIds = groups.batches.find((group) => group.id === batchId)?.members.map((member) => member.id) || [];
+    const paidById = body.paidById || memberIds[0];
     if (!paidById) throw new Error("A payer is required before saving this expense.");
     label = `${method === "DELETE" ? "Delete" : "Save"} expense: ${body.name || existing?.name || "New transaction"}`;
     if (method !== "DELETE") value = {
@@ -120,8 +121,20 @@ function operationFor(endpoint: string, method: string, body: MutationBody, data
       date: body.transactionDate || new Date().toISOString(),
       category: body.category?.trim() || null, tags: body.tags?.trim() || null,
       paid_by_id: paidById, split_type: body.splitType || "equal",
-      split_data: JSON.stringify(body.splitData || { includedMemberIds: [], values: {} }),
+      split_data: JSON.stringify(body.splitData || { includedMemberIds: memberIds, values: {} }),
     };
+    if (value) {
+      const error = splitValidationError(Number(value.amount), value.split_type, JSON.parse(String(value.split_data)), memberIds);
+      if (error) {
+        console.warn("[offline] Invalid split:", error);
+        throw new Error(error);
+      }
+    }
+  } else if (endpoint === "/api/me/onboarding" && method === "POST") {
+    resource = "profile";
+    if (!snapshot.resources.profile) throw new Error("Connect to load your profile before saving the guide.");
+    value = { ...snapshot.resources.profile, onboarding_completed: 1 };
+    label = "Complete introductory guide";
   } else if (endpoint === "/api/me" && method === "PATCH") {
     resource = "profile";
     validateThemePreferences({ ...snapshot.resources.profile, ...body });
@@ -239,6 +252,7 @@ export class OfflineClient {
         const row = view.resources[operation.resource]!;
         return { ...row, id: endpoint.split("/").pop(), pendingInvites: [], generatedInvites: [] };
       }
+      if (endpoint === "/api/me/onboarding") return view.cache["/api/me"];
       return view.cache[endpoint] || { success: true };
     }
     if (!this.online()) throw new Error("Invitations, membership changes, group creation, and CSV imports require an internet connection.");

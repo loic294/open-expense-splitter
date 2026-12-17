@@ -1,3 +1,6 @@
+import { normalizeCsvDate, localCalendarDate, type CsvDateOptions } from "../../../server/src/app/utils/csvDates";
+export { localCalendarDate, normalizeCsvDate } from "../../../server/src/app/utils/csvDates";
+export type { CsvDateFormat } from "../../../server/src/app/utils/csvDates";
 export type CsvImportField =
   | "amount"
   | "name"
@@ -308,36 +311,9 @@ function sanitizeAmount(value: string | undefined): number | null {
     : null;
 }
 
-function sanitizeDate(value: string | undefined): string {
-  if (!value) {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  const raw = value.trim();
-  if (!raw) {
-    return new Date().toISOString().slice(0, 10);
-  }
-
-  const direct = new Date(raw);
-  if (!Number.isNaN(direct.getTime())) {
-    return direct.toISOString().slice(0, 10);
-  }
-
-  const match = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (match) {
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (!Number.isNaN(date.getTime())) {
-      return date.toISOString().slice(0, 10);
-    }
-  }
-
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function sanitizeMappedRows(rows: MappedCsvRow[]) {
+export function sanitizeMappedRows(rows: MappedCsvRow[], options: CsvDateOptions = {
+  referenceDate: localCalendarDate(), dateFormat: "day-first",
+}) {
   return rows
     .map((row) => {
       const amount = sanitizeAmount(row.amount);
@@ -349,7 +325,7 @@ export function sanitizeMappedRows(rows: MappedCsvRow[]) {
         amount,
         name: sanitizeText(row.name, 120) || "Imported transaction",
         description: sanitizeText(row.description, 300),
-        transactionDate: sanitizeDate(row.transactionDate),
+        transactionDate: normalizeCsvDate(row.transactionDate, options),
         category: sanitizeText(row.category, 80),
         tags: sanitizeText(row.tags, 120),
         currency: sanitizeText(row.currency, 20),

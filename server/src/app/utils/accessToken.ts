@@ -6,6 +6,8 @@ type Claims = {
   aud?: string | string[];
   exp?: number;
   scope?: unknown;
+  name?: unknown;
+  picture?: unknown;
 };
 
 export function authContextFromClaims(claims: Claims, apiAudience?: string): AuthContext {
@@ -18,6 +20,8 @@ export function authContextFromClaims(claims: Claims, apiAudience?: string): Aut
   return {
     userId: claims.sub, sub: claims.sub,
     email: typeof claims.email === "string" ? claims.email : "",
+    ...(!isApiToken && typeof claims.name === "string" ? { name: claims.name } : {}),
+    ...(!isApiToken && typeof claims.picture === "string" ? { picture: claims.picture } : {}),
     ...(isApiToken ? { apiScopes: typeof claims.scope === "string" ? claims.scope.split(/\s+/).filter(Boolean) : [] } : {}),
   };
 }

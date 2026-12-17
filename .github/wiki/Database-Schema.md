@@ -13,6 +13,7 @@ Stores user profiles synced from Auth0.
 | `email`      | TEXT | User email, unique    |
 | `name`       | TEXT | Display name          |
 | `picture`    | TEXT | Profile picture URL   |
+| `onboarding_completed` | INTEGER | 1 after the introductory guide is completed/skipped; existing accounts migrate to 1, new app accounts start at 0 |
 | `created_at` | TEXT | ISO 8601 timestamp    |
 | `updated_at` | TEXT | ISO 8601 timestamp    |
 

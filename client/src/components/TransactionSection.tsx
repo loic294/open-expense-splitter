@@ -4,6 +4,7 @@ import { useApiCall } from "../api";
 import { reportError, trackEvent } from "../utils/analytics";
 import { useNavbarActionsTarget } from "../context/NavbarActionsContext";
 import MobileTransactionCard from "./MobileTransactionCard";
+import MemberAvatar from "./MemberAvatar";
 import CsvMappingPresetsModal from "./CsvMappingPresetsModal";
 import { parseTags, serializeTags } from "../utils/tags";
 import type {
@@ -20,6 +21,8 @@ import {
   importFieldLabel,
   parseCsvContent,
   sanitizeMappedRows,
+  localCalendarDate,
+  type CsvDateFormat,
   toMappedRows,
   type CsvColumnMapping,
   type CsvImportField,
@@ -33,7 +36,11 @@ import {
   normalizeTransaction,
   splitLabel,
   SUPPORTED_CURRENCIES,
+  allocateSplitValues,
+  splitValidationError,
+  currencyLabel,
 } from "../utils/spending";
+import { parseSplitFromCsv } from "../../../server/src/app/utils/csvSanitize";
 
 function addCategory(
   category: string,
@@ -83,21 +90,6 @@ function memberInitial(member: GroupMember) {
   return label ? label[0].toUpperCase() : "U";
 }
 
-function MemberAvatar({ member }: { member: GroupMember }) {
-  const initial = memberInitial(member);
-  return (
-    <span className="avatar">
-      <span className="w-5 rounded-full bg-base-200 text-[10px] font-medium text-base-content/70 flex items-center justify-center overflow-hidden shrink-0">
-        {member.picture ? (
-          <img src={member.picture} alt="" aria-hidden="true" />
-        ) : (
-          initial
-        )}
-      </span>
-    </span>
-  );
-}
-
 function compactSplitLabel(transaction: Transaction, members: GroupMember[]) {
   const includedIds =
     transaction.splitData.includedMemberIds.length > 0
@@ -123,9 +115,7 @@ function compactSplitLabel(transaction: Transaction, members: GroupMember[]) {
   if (transaction.splitType === "percent") {
     return includedIds
       .map((memberId) => {
-        const value = Math.round(
-          Number(transaction.splitData.values[memberId] ?? 0),
-        );
+        const value = Number(transaction.splitData.values[memberId] ?? 0);
         return `${shortName(memberId)} ${value}%`;
       })
       .join(" · ");
@@ -140,28 +130,31 @@ function compactSplitLabel(transaction: Transaction, members: GroupMember[]) {
       .join(" · ");
   }
 
-  const equalShare = Math.round(100 / includedIds.length);
+  const shares = allocateSplitValues(includedIds, 100);
   return includedIds
-    .map((memberId) => `${shortName(memberId)} ${equalShare}%`)
+    .map((memberId) => `${shortName(memberId)} ${shares[memberId]}%`)
     .join(" · ");
 }
 
 function PaidBySelect({
   members,
+  groupId,
   value,
   onChange,
 }: {
   members: GroupMember[];
+  groupId: string;
   value: string;
   onChange: (id: string) => void;
 }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const selected = members.find((m) => m.id === value) ?? members[0];
   return (
-    <details className="dropdown w-full">
+    <details ref={detailsRef} className="dropdown w-full">
       <summary className="btn btn-sm w-full min-w-28 justify-start gap-2 font-normal">
         {selected && (
           <>
-            <MemberAvatar member={selected} />
+            <MemberAvatar decorative member={selected} groupId={groupId} memberIds={members.map((member) => member.id)} size="xs" />
             <span className="truncate flex-1 text-left">
               {memberName(selected)}
             </span>
@@ -176,10 +169,13 @@ function PaidBySelect({
               className={member.id === value ? "active" : ""}
               onClick={() => {
                 onChange(member.id);
-                (document.activeElement as HTMLElement)?.blur();
+                if (detailsRef.current) {
+                  detailsRef.current.open = false;
+                  detailsRef.current.querySelector("summary")?.focus();
+                }
               }}
             >
-              <MemberAvatar member={member} />
+              <MemberAvatar decorative member={member} groupId={groupId} memberIds={members.map((entry) => entry.id)} size="xs" />
               <span className="truncate">{memberName(member)}</span>
             </button>
           </li>
@@ -206,6 +202,9 @@ function getVisibleColumns(group?: Group): TransactionColumnType[] {
 
 function AdvancedSplitModal({
   members,
+  amount,
+  currency,
+  onCurrencyChange,
   splitType,
   splitData,
   onSplitTypeChange,
@@ -215,6 +214,9 @@ function AdvancedSplitModal({
   onSave,
 }: {
   members: GroupMember[];
+  amount: number;
+  currency: string;
+  onCurrencyChange: (value: string) => void;
   splitType: SplitType;
   splitData: SplitData;
   onSplitTypeChange: (value: SplitType) => void;
@@ -223,6 +225,9 @@ function AdvancedSplitModal({
   onCancel: () => void;
   onSave: () => void;
 }) {
+  const error = splitValidationError(amount, splitType, splitData, members.map((member) => member.id));
+  const total = splitData.includedMemberIds.reduce((sum, id) => sum + (splitData.values[id] || 0), 0);
+  const expected = splitType === "percent" ? 100 : Math.round(Math.abs(amount) * 100) / 100;
   return (
     <dialog
       className="modal modal-open"
@@ -239,6 +244,14 @@ function AdvancedSplitModal({
         </p>
 
         <div className="mt-4 flex flex-col gap-4">
+          <label className="fieldset">
+            <span className="fieldset-legend">Expense currency</span>
+            <select className="select select-sm w-full" value={currency}
+              onChange={(event) => onCurrencyChange(event.target.value)}>
+              {SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}
+            </select>
+            <span>Expense total: {currencyLabel(Math.abs(amount), currency)}. Changing currency updates the expense; it does not convert values.</span>
+          </label>
           <fieldset className="fieldset">
             <legend className="fieldset-legend">Split mode</legend>
             <select
@@ -296,7 +309,7 @@ function AdvancedSplitModal({
                         type="number"
                         min="0"
                         step="0.01"
-                        value={splitData.values[member.id] || 0}
+                        value={Number.isFinite(splitData.values[member.id] ?? 0) ? splitData.values[member.id] ?? 0 : ""}
                         onChange={(event) =>
                           onValueChange(member.id, event.target.value)
                         }
@@ -306,6 +319,12 @@ function AdvancedSplitModal({
               </div>
             </fieldset>
           )}
+          {splitType !== "equal" && <p role="status" aria-live="polite">
+            Assigned: {total.toFixed(2)}{splitType === "percent" ? "%" : ` ${currency}`} / {expected.toFixed(2)}
+            {splitType === "percent" ? "%" : ` ${currency}`}. Remaining: {(expected - total).toFixed(2)}
+            {splitType === "percent" ? "%" : ` ${currency}`}.
+          </p>}
+          {error && <p role="alert" className="text-error">{error}</p>}
         </div>
 
         <div className="modal-action">
@@ -316,6 +335,7 @@ function AdvancedSplitModal({
             type="button"
             className="btn btn-sm btn-primary"
             onClick={onSave}
+            disabled={!!error}
           >
             Save split
           </button>
@@ -387,7 +407,7 @@ function SplitQuickSelectPopover({
                   className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-base-300 px-2 py-1.5 hover:bg-base-200"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <MemberAvatar member={member} />
+                    <MemberAvatar decorative member={member} groupId={transaction.batchId} memberIds={members.map((entry) => entry.id)} size="xs" />
                     <span className="truncate text-sm">
                       {memberName(member)}
                     </span>
@@ -430,6 +450,12 @@ function CsvImportModal({
   paidByIdMapping,
   onPaidByIdMappingChange,
   emojiMap,
+  dateFormat,
+  referenceDate,
+  defaultMemberIds,
+  onDateFormatChange,
+  onDefaultMembersChange,
+  error,
 }: {
   fileName: string;
   parsed: ParsedCsvFile;
@@ -459,6 +485,12 @@ function CsvImportModal({
   groupMembers: GroupMember[];
   paidByIdMapping: Record<string, string>;
   onPaidByIdMappingChange: (csvValue: string, memberId: string) => void;
+  dateFormat: CsvDateFormat;
+  referenceDate: string;
+  defaultMemberIds: string[];
+  onDateFormatChange: (value: CsvDateFormat) => void;
+  onDefaultMembersChange: (value: string[]) => void;
+  error: string | null;
   emojiMap: {
     category: Record<string, string>;
     tag: Record<string, string>;
@@ -571,70 +603,34 @@ function CsvImportModal({
       if (row.paidById) {
         values.add(row.paidById);
       }
+      row.splitPeople.split(";").map((person) => person.trim()).filter(Boolean).forEach((person) => values.add(person));
     });
     return Array.from(values).sort();
   }, [previewRows]);
 
   const getPreviewSplitLabel = useCallback(
     (row: (typeof previewRows)[number]) => {
-      const valuesRaw = row.splitValues?.trim();
-      const peopleRaw = row.splitPeople?.trim();
-      if (!valuesRaw && !peopleRaw) {
-        return "Equal";
+      try {
+        const split = parseSplitFromCsv(row.splitValues, row.splitPeople, groupMembers, paidByIdMapping, defaultMemberIds, row.amount);
+        return split.data?.includedMemberIds.map((id) => {
+          const member = groupMembers.find((entry) => entry.id === id);
+          return `${member ? memberName(member) : id}${split.type === "equal" ? " (equal)" : ` ${split.data?.values[id]}${split.type === "percent" ? "%" : ` ${row.currency || "USD"}`}`}`;
+        }).join("; ") || "Equal";
+      } catch (error) {
+        return error instanceof Error ? error.message : "Invalid split";
       }
-
-      const values = valuesRaw
-        ? valuesRaw
-            .split(";")
-            .map((value) => value.trim())
-            .filter(Boolean)
-        : [];
-
-      const people = peopleRaw
-        ? peopleRaw
-            .split(";")
-            .map((person) => person.trim())
-            .filter(Boolean)
-        : [];
-
-      const mappedPeople = people.map((csvPerson) => {
-        const mappedMemberId = paidByIdMapping[csvPerson] || "";
-        if (!mappedMemberId) {
-          return `Unmapped:${csvPerson}`;
-        }
-        const member = groupMembers.find((m) => m.id === mappedMemberId);
-        return member ? memberName(member) : `Unmapped:${csvPerson}`;
-      });
-
-      if (values.length > 0 && mappedPeople.length > 0) {
-        const pairs = mappedPeople.map((person, index) => {
-          const value = values[index] || "?";
-          return `${person} ${value}`;
-        });
-        return pairs.join("; ");
-      }
-
-      if (mappedPeople.length > 0) {
-        return mappedPeople.join("; ");
-      }
-
-      if (values.length > 0) {
-        return values.join("; ");
-      }
-
-      return "Equal";
     },
-    [groupMembers, paidByIdMapping],
+    [groupMembers, paidByIdMapping, defaultMemberIds],
   );
 
   const getPreviewPaidByLabel = useCallback(
     (csvPaidByValue: string) => {
-      const mappedMemberId = paidByIdMapping[csvPaidByValue] || "";
-      if (!mappedMemberId) {
-        return "Not mapped";
-      }
-      const member = groupMembers.find((m) => m.id === mappedMemberId);
-      return member ? memberName(member) : "Not mapped";
+      const mappedId = paidByIdMapping[csvPaidByValue];
+      const member = groupMembers.find((entry) => mappedId
+        ? entry.id === mappedId
+        : [entry.id, entry.name, entry.email].some((value) => value?.toLowerCase() === csvPaidByValue.toLowerCase()));
+      return member ? memberName(member) : groupMembers[0]
+        ? `${memberName(groupMembers[0])} (default)` : "No group members";
     },
     [groupMembers, paidByIdMapping],
   );
@@ -671,10 +667,33 @@ function CsvImportModal({
                 </li>
               </ul>
               <p className="text-xs text-base-content/70 mt-2">
-                If no split is mapped, all transactions will use equal split.
+                People without values share equally. Rows without people use the participants selected below.
               </p>
             </div>
           </div>
+
+          <fieldset className="fieldset rounded-box border border-base-300 p-4">
+            <legend className="fieldset-legend">Import date format</legend>
+            <select className="select w-full" aria-label="CSV date format" value={dateFormat}
+              onChange={(event) => onDateFormatChange(event.target.value as CsvDateFormat)}>
+              <option value="day-first">Day / month (DD/MM[/YYYY])</option>
+              <option value="month-first">Month / day (MM/DD[/YYYY])</option>
+            </select>
+            <p>Missing dates use {referenceDate}; missing years use {referenceDate.slice(0, 4)}. YYYY-MM-DD is always supported.</p>
+          </fieldset>
+          <fieldset className="fieldset rounded-box border border-base-300 p-4">
+            <legend className="fieldset-legend">Default participants</legend>
+            <p>Used for {previewRows.filter((row) => !row.splitPeople.trim()).length} row(s) without split people. This does not change who paid.</p>
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-sm" onClick={() => onDefaultMembersChange(groupMembers.map((member) => member.id))}>Select all</button>
+              <button type="button" className="btn btn-sm" onClick={() => onDefaultMembersChange([])}>Clear participants</button>
+            </div>
+            {groupMembers.map((member) => <label key={member.id} className="label whitespace-normal min-h-11">
+              <input type="checkbox" className="checkbox checkbox-sm" checked={defaultMemberIds.includes(member.id)}
+                onChange={() => onDefaultMembersChange(defaultMemberIds.includes(member.id) ? defaultMemberIds.filter((id) => id !== member.id) : [...defaultMemberIds, member.id])} />
+              {memberName(member)}
+            </label>)}
+          </fieldset>
 
           <div className="card card-border bg-base-100">
             <div className="card-body p-4 gap-3">
@@ -785,7 +804,7 @@ function CsvImportModal({
                 )}
               </h4>
               <p className="text-xs text-base-content/70">
-                Map CSV values from the "Paid by" field to group members.
+                Map CSV payer and split-person values to group members. Matching names, emails, and IDs are recognized automatically.
               </p>
               {uniquePaidByValues.length > 0 ? (
                 <div className="flex flex-col gap-2 max-h-56 overflow-y-auto">
@@ -796,7 +815,8 @@ function CsvImportModal({
                       </p>
                       <select
                         className="select select-sm"
-                        value={paidByIdMapping[csvValue] || ""}
+                        aria-label={`Map member ${csvValue}`}
+                        value={paidByIdMapping[csvValue] || groupMembers.find((member) => [member.id, member.name, member.email].some((value) => value?.toLowerCase() === csvValue.toLowerCase()))?.id || ""}
                         onChange={(e) =>
                           onPaidByIdMappingChange(csvValue, e.target.value)
                         }
@@ -901,6 +921,7 @@ function CsvImportModal({
           </div>
         </div>
 
+        {error && <p role="alert" className="alert alert-error mt-4">{error}</p>}
         <div className="modal-action">
           <button type="button" className="btn btn-sm" onClick={onCancel}>
             Cancel
@@ -908,7 +929,7 @@ function CsvImportModal({
           <button
             type="button"
             className="btn btn-sm btn-primary"
-            disabled={isImporting || validCount === 0}
+            disabled={isImporting || validCount === 0 || !!error}
             onClick={onImport}
           >
             {isImporting ? "Importing..." : "Import"}
@@ -963,6 +984,7 @@ export default function TransactionSection({
   const [splitEditor, setSplitEditor] = useState<{
     splitType: SplitType;
     splitData: SplitData;
+    currency: string;
   } | null>(null);
   const [savedImportMapping, setSavedImportMapping] =
     useState<Partial<CsvColumnMapping> | null>(null);
@@ -973,9 +995,13 @@ export default function TransactionSection({
     fileName: string;
     parsed: ParsedCsvFile;
     mapping: CsvColumnMapping;
+    referenceDate: string;
+    dateFormat: CsvDateFormat;
+    defaultMemberIds: string[];
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
     transactionId: string;
     transactionName: string;
@@ -1086,10 +1112,25 @@ export default function TransactionSection({
     return toMappedRows(importState.parsed, importState.mapping);
   }, [importState]);
 
-  const sanitizedRows = useMemo(
-    () => sanitizeMappedRows(mappedRows),
-    [mappedRows],
-  );
+  const importPreview = useMemo(() => {
+    try {
+      const rows = sanitizeMappedRows(mappedRows, importState ? {
+        referenceDate: importState.referenceDate, dateFormat: importState.dateFormat,
+      } : undefined);
+      for (const [index, row] of rows.entries()) {
+        try {
+          parseSplitFromCsv(row.splitValues, row.splitPeople, group.members,
+            paidByIdMapping, importState?.defaultMemberIds, row.amount);
+        } catch (error) {
+          return { rows, error: `Row ${index + 1}: ${error instanceof Error ? error.message : "Invalid split"}` };
+        }
+      }
+      return { rows, error: null };
+    } catch (error) {
+      return { rows: [], error: error instanceof Error ? error.message : "Invalid import data" };
+    }
+  }, [mappedRows, importState, group.members, paidByIdMapping]);
+  const sanitizedRows = importPreview.rows;
 
   const clearTransactionTimer = (transactionId: string) => {
     const timer = saveTimersRef.current[transactionId];
@@ -1209,6 +1250,13 @@ export default function TransactionSection({
     transaction: Transaction,
     mode: "patch" | "create" = "patch",
   ) => {
+    const error = splitValidationError(transaction.amount, transaction.splitType, transaction.splitData, group.members.map((member) => member.id));
+    if (error) {
+      console.warn("[transactions] Invalid split:", error);
+      setSaveError(error);
+      return;
+    }
+    setSaveError(null);
     setSavingTransactions((prev) => ({ ...prev, [transaction.id]: true }));
     console.debug("[transactions] persist start", {
       mode,
@@ -1280,6 +1328,7 @@ export default function TransactionSection({
         addTags(normalized.tags, setTags);
       }
     } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Failed to save expense.");
       console.error("[transactions] persist failed", {
         mode,
         transaction: summarizeTransaction(transaction),
@@ -1296,6 +1345,13 @@ export default function TransactionSection({
 
   const scheduleTransactionSave = (transaction: Transaction) => {
     clearTransactionTimer(transaction.id);
+    const error = splitValidationError(transaction.amount, transaction.splitType, transaction.splitData, group.members.map((member) => member.id));
+    if (error) {
+      console.warn("[transactions] Invalid split:", error);
+      setSaveError(error);
+      return;
+    }
+    setSaveError(null);
     console.debug("[transactions] schedule save", {
       transactionId: transaction.id,
       delayMs: 350,
@@ -1398,9 +1454,13 @@ export default function TransactionSection({
     setActiveSplitTransactionId(transaction.id);
     setSplitEditor({
       splitType: transaction.splitType,
+      currency: transaction.currency,
       splitData: {
         includedMemberIds: [...transaction.splitData.includedMemberIds],
-        values: { ...transaction.splitData.values },
+        values: transaction.splitType !== "equal" &&
+          !transaction.splitData.includedMemberIds.some((id) => transaction.splitData.values[id] > 0)
+          ? allocateSplitValues(transaction.splitData.includedMemberIds, transaction.splitType === "percent" ? 100 : Math.abs(transaction.amount))
+          : { ...transaction.splitData.values },
       },
     });
   };
@@ -1409,6 +1469,15 @@ export default function TransactionSection({
     transactionId: string,
     memberId: string,
   ) => {
+    const current = transactions.find((transaction) => transaction.id === transactionId);
+    if (current && current.splitType !== "equal") {
+      openAdvancedSplitEditor(current);
+      return;
+    }
+    if (current?.splitData.includedMemberIds.length === 1 && current.splitData.includedMemberIds.includes(memberId)) {
+      setSaveError("Select at least one person.");
+      return;
+    }
     updateTransaction(transactionId, (transaction) => {
       const includedMemberIds =
         transaction.splitData.includedMemberIds.includes(memberId)
@@ -1462,11 +1531,17 @@ export default function TransactionSection({
     if (!activeSplitTransactionId || !splitEditor) {
       return;
     }
+    const error = splitValidationError(activeSplitTransaction?.amount ?? 0, splitEditor.splitType, splitEditor.splitData, group.members.map((member) => member.id));
+    if (error) {
+      setSaveError(error);
+      return;
+    }
 
     updateTransaction(activeSplitTransactionId, (transaction) => ({
       ...transaction,
       splitType: splitEditor.splitType,
       splitData: splitEditor.splitData,
+      currency: splitEditor.currency,
     }));
     setActiveSplitTransactionId(null);
     setSplitEditor(null);
@@ -1503,7 +1578,11 @@ export default function TransactionSection({
         fileName: file.name,
         parsed,
         mapping,
+        referenceDate: localCalendarDate(),
+        dateFormat: "day-first",
+        defaultMemberIds: group.members.map((member) => member.id),
       });
+      setPaidByIdMapping({});
       setImportError(null);
     } catch (error) {
       console.error("[transactions] csv parse failed", error);
@@ -1565,6 +1644,10 @@ export default function TransactionSection({
     if (!importState) {
       return;
     }
+    if (importPreview.error) {
+      setImportError(importPreview.error);
+      return;
+    }
 
     if (!importState.mapping.amount) {
       trackEvent("import_failed");
@@ -1599,6 +1682,8 @@ export default function TransactionSection({
           batchId: group.id,
           rows: rowsWithMappedMembers,
           paidByIdMapping: paidByIdMapping,
+          defaultMemberIds: importState.defaultMemberIds,
+          dateOptions: { referenceDate: importState.referenceDate, dateFormat: importState.dateFormat },
         }),
       });
 
@@ -1659,6 +1744,7 @@ export default function TransactionSection({
           </div>,
           navbarTarget,
         )}
+      {saveError && <p role="alert" className="alert alert-error mb-3">{saveError} Changes have not been saved. Correct the split and try again.</p>}
       <section className="card card-border bg-base-100 rounded-md w-full shadow-sm">
         <div className="card-body p-3 md:p-4 gap-3">
           <div className="flex items-center gap-2">
@@ -1826,6 +1912,10 @@ export default function TransactionSection({
                         updateTransaction(transactionId, (item) => ({
                           ...item,
                           splitType: bulkUpdateValue as SplitType,
+                          splitData: {
+                            ...item.splitData,
+                            values: allocateSplitValues(item.splitData.includedMemberIds, bulkUpdateValue === "percent" ? 100 : Math.abs(item.amount)),
+                          },
                         }));
                       } else if (bulkUpdateField === "date") {
                         updateTransaction(transactionId, (item) => ({
@@ -2127,6 +2217,7 @@ export default function TransactionSection({
                           <td>
                             <PaidBySelect
                               members={group.members}
+                              groupId={group.id}
                               value={transaction.paidById}
                               onChange={(id) =>
                                 updateTransaction(transaction.id, (item) => ({
@@ -2394,12 +2485,19 @@ export default function TransactionSection({
       {activeSplitTransaction && splitEditor && (
         <AdvancedSplitModal
           members={group.members}
+          amount={activeSplitTransaction.amount}
+          currency={splitEditor.currency}
+          onCurrencyChange={(currency) => setSplitEditor((prev) => prev ? { ...prev, currency } : prev)}
           splitType={splitEditor.splitType}
           splitData={splitEditor.splitData}
           onSplitTypeChange={(value) =>
-            setSplitEditor((prev) =>
-              prev ? { ...prev, splitType: value } : prev,
-            )
+            setSplitEditor((prev) => {
+              if (!prev || prev.splitType === value) return prev;
+              const ids = prev.splitData.includedMemberIds;
+              const total = value === "percent" ? 100 : Math.abs(activeSplitTransaction.amount);
+              const values = allocateSplitValues(ids, total, prev.splitType === "equal" ? undefined : prev.splitData.values);
+              return { ...prev, splitType: value, splitData: { ...prev.splitData, values } };
+            })
           }
           onMemberToggle={(memberId) =>
             setSplitEditor((prev) => {
@@ -2439,7 +2537,7 @@ export default function TransactionSection({
                   ...prev.splitData,
                   values: {
                     ...prev.splitData.values,
-                    [memberId]: Number(value || 0),
+                    [memberId]: value === "" ? NaN : Number(value),
                   },
                 },
               };
@@ -2490,13 +2588,27 @@ export default function TransactionSection({
           isImporting={importingCsv}
           groupMembers={group.members}
           paidByIdMapping={paidByIdMapping}
-          onPaidByIdMappingChange={(csvValue, memberId) =>
+          dateFormat={importState.dateFormat}
+          referenceDate={importState.referenceDate}
+          defaultMemberIds={importState.defaultMemberIds}
+          onDateFormatChange={(dateFormat) => {
+            setImportError(null);
+            setImportState((prev) => prev ? { ...prev, dateFormat } : prev);
+          }}
+          onDefaultMembersChange={(defaultMemberIds) => {
+            setImportError(null);
+            setImportState((prev) => prev ? { ...prev, defaultMemberIds } : prev);
+          }}
+          error={importError || importPreview.error}
+          onPaidByIdMappingChange={(csvValue, memberId) => {
+            setImportError(null);
             setPaidByIdMapping((prev) => ({
               ...prev,
               [csvValue]: memberId,
-            }))
-          }
-          onChangeMapping={(field, column) =>
+            }));
+          }}
+          onChangeMapping={(field, column) => {
+            setImportError(null);
             setImportState((prev) => {
               if (!prev) {
                 return prev;
@@ -2509,8 +2621,8 @@ export default function TransactionSection({
                   [field]: column || "",
                 },
               };
-            })
-          }
+            });
+          }}
           onApplyMapping={(mapping) => {
             setImportState((prev) => prev ? { ...prev, mapping } : prev);
             setPaidByIdMapping({});

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SUPPORTED_CURRENCIES } from "./currency";
+import { splitValidationError } from "./splitValidation";
 
 export const entityId = z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/);
 export const expenseFields = {
@@ -23,6 +24,8 @@ export function delegatedExpenseError(body: unknown, memberIds: string[]): strin
   const result = z.object(expenseFields).safeParse(body);
   if (!result.success) return result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
   const expense = result.data;
+  const splitError = splitValidationError(expense.amount, expense.splitType || "equal", expense.splitData, memberIds);
+  if (splitError) return splitError;
   if (!memberIds.includes(expense.paidById)) return "paidById must identify a member of this group";
   const split = expense.splitData;
   if (split && (new Set(split.includedMemberIds).size !== split.includedMemberIds.length ||
