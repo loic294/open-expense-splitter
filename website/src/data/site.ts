@@ -7,7 +7,7 @@ export const scenarios = [
   {
     slug: "dinner-with-friends",
     label: "Dinner with friends",
-    icon: "↗",
+    icon: "🍽️",
     color: "bg-accent",
     eyebrow: "MORE GOOD FOOD. LESS MENTAL MATH.",
     title: "You get the next round. We’ll keep track.",
