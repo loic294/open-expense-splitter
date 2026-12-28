@@ -208,6 +208,13 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
       await profileMenu.locator("summary").click();
       await profileMenu.getByRole("button", { name: "About", exact: true }).click();
       await expect(page.getByRole("heading", { name: "About Open Expense Splitter" })).toBeVisible();
+      const creator = page.getByRole("region", { name: "Loïc Bellemare-Alford", exact: true });
+      await expect(creator).toContainText("the creator of Open Expense Splitter");
+      await expect(creator.getByRole("link", { name: "Visit my personal website" })).toHaveAttribute("href",
+        "https://loicbellemarealford.ca/");
+      await expect(page.getByRole("region", { name: "My other open source projects" }).getByRole("link")).toHaveCount(4);
+      await expect(page.getByRole("navigation", { name: "Social profiles" }).getByRole("link", { name: "Pixelfed" })).toHaveAttribute("href",
+        "https://pixelfed.social/loic.ba");
       await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
       await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
       await expect(page.getByRole("link", { name: "Feature requests" })).toHaveAttribute("href",

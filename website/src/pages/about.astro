@@ -1,0 +1,42 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { creator } from "../../../client/src/data/creator";
+---
+<Layout title="About the creator" description="Meet Loïc Bellemare-Alford, the creator of Open Expense Splitter. Explore his other open source projects, photography, and social profiles.">
+  <header class="mx-auto max-w-4xl px-5 pt-18 pb-12 md:pt-24">
+    <p class="text-xs font-bold tracking-[0.18em] text-primary">THE PERSON BEHIND THE PROJECT</p>
+    <h1 class="mt-5 font-display text-5xl leading-[1.03] font-extrabold tracking-tight md:text-7xl">Hi, I'm Loïc<span class="text-primary">.</span></h1>
+    <p class="mt-5 text-xl text-base-content/70">Software engineer. Photographer. Filmmaker. Outdoor enthusiast.</p>
+    <div class="mt-8 max-w-2xl space-y-4 text-lg leading-8 text-base-content/70">
+      {creator.bio.map((paragraph) => <p>{paragraph}</p>)}
+    </div>
+    <a href={creator.website} class="btn btn-primary mt-8 min-h-13">Visit my personal website <span aria-hidden="true">↗</span></a>
+  </header>
+  <section aria-labelledby="projects-heading" class="mx-auto max-w-4xl px-5 py-12">
+    <p class="text-xs font-bold tracking-[0.18em] text-primary">MORE THINGS I'M BUILDING</p>
+    <h2 id="projects-heading" class="mt-4 font-display text-3xl font-bold tracking-tight md:text-4xl">My other open source projects.</h2>
+    <p class="mt-4 leading-7 text-base-content/70">Beyond shared expenses, I build tools for creative work and everyday tasks.</p>
+    <div class="mt-8 grid gap-5 sm:grid-cols-2">
+      {creator.projects.map((project) => (
+        <article class="card card-border bg-base-100">
+          <div class="card-body gap-4 p-7">
+            <h3 class="font-display text-2xl font-bold">
+              <a href={project.url} class="link link-hover">{project.name} <span aria-hidden="true">↗</span></a>
+            </h3>
+            <p class="leading-7 text-base-content/70">{project.description}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+    <a href="https://github.com/loic294" class="link link-hover mt-6 inline-block font-semibold">Explore all my projects on GitHub <span aria-hidden="true">↗</span></a>
+  </section>
+  <section aria-labelledby="social-heading" class="mx-auto max-w-4xl px-5 pt-6 pb-20">
+    <div class="rounded-3xl bg-base-200 p-7 md:p-10">
+      <h2 id="social-heading" class="font-display text-3xl font-bold">Let's connect.</h2>
+      <p class="mt-4 max-w-xl leading-7 text-base-content/70">Follow my projects, photography, and adventures, or just come say hi. You'll find more of my work on my personal website and these social profiles.</p>
+      <nav aria-label="Social profiles" class="mt-6 flex flex-wrap gap-3">
+        {creator.socials.map((social) => <a href={social.url} class="btn btn-outline">{social.name}</a>)}
+      </nav>
+    </div>
+  </section>
+</Layout>

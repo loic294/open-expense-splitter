@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const paths = [
-  "/", "/features/", "/pricing/", "/compare/",
+  "/", "/features/", "/pricing/", "/about/", "/compare/",
   "/compare/splitwise/", "/compare/settle-up/", "/compare/tricount/",
   "/use-cases/", "/use-cases/dinner-with-friends/", "/use-cases/travel/", "/use-cases/households/",
 ];
@@ -40,7 +40,7 @@ test("all marketing routes have content, working local links and images, and fit
       checked.add(url.pathname);
       expect((await request.get(url.href)).status(), target).toBe(200);
     }
-    if (["/", "/pricing/", "/compare/", "/use-cases/travel/"].includes(path)) {
+    if (["/", "/pricing/", "/about/", "/compare/", "/use-cases/travel/"].includes(path)) {
       for (const image of await page.locator("main img").all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
@@ -50,6 +50,30 @@ test("all marketing routes have content, working local links and images, and fit
     }
   }
   expect(errors).toEqual([]);
+});
+
+test("About introduces the creator and links to projects and social profiles", async ({ page }, testInfo) => {
+  await page.goto("/");
+  const navigation = testInfo.project.name === "mobile" ? "Mobile navigation" : "Main navigation";
+  if (testInfo.project.name === "mobile") await page.getByLabel("Open navigation").click();
+  await page.getByRole("navigation", { name: navigation }).getByRole("link", { name: "About", exact: true }).click();
+  await expect(page).toHaveURL(/\/about\/$/);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("the creator of Open Expense Splitter");
+  await expect(main).toContainText("Montréal");
+  await expect(main.getByRole("link", { name: "Visit my personal website" })).toHaveAttribute("href", "https://loicbellemarealford.ca/");
+  for (const [name, slug] of [
+    ["Open Media Backup", "open-media-backup"],
+    ["Open Website Builder", "open-website-builder"],
+    ["Immich Local App", "immich-local-app"],
+    ["Node Task Runner", "node-task-runner"],
+  ]) {
+    await expect(main.getByRole("link", { name, exact: true })).toHaveAttribute("href", `https://github.com/loic294/${slug}`);
+  }
+  const socials = main.getByRole("navigation", { name: "Social profiles" });
+  await expect(socials.getByRole("link")).toHaveCount(8);
+  await expect(socials.getByRole("link", { name: "Bluesky" })).toHaveAttribute("href", "https://bsky.app/profile/loicba.bsky.social");
+  await expect(socials.getByRole("link", { name: "Pixelfed" })).toHaveAttribute("href", "https://pixelfed.social/loic.ba");
 });
 
 test("static discovery metadata and search-focused titles are available", async ({ request, page }) => {

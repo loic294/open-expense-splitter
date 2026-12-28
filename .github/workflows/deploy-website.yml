@@ -6,6 +6,7 @@ on:
     paths:
       - "website/**"
       - "client/src/assets/OpenExpenseSplitterLogo.svg"
+      - "client/src/data/creator.ts"
       - "docs/public/screenshots/**"
       - "tests/website.*"
       - "package.json"
@@ -16,6 +17,7 @@ on:
     paths:
       - "website/**"
       - "client/src/assets/OpenExpenseSplitterLogo.svg"
+      - "client/src/data/creator.ts"
       - "docs/public/screenshots/**"
       - "tests/website.*"
       - "package.json"

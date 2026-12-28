@@ -4,6 +4,8 @@ Track shared expenses, split costs, and see who owes what. Open Expense Splitter
 
 **[Open the app](https://app.openexpensesplitter.com)** · [Website](https://openexpensesplitter.com) · [Documentation](https://docs.openexpensesplitter.com)
 
+Meet the creator, explore his other open source projects, and find social profiles on the [About page](https://openexpensesplitter.com/about/), also available from the app's user menu.
+
 <img width="5088" height="3648" alt="image" src="https://github.com/user-attachments/assets/6395598f-fe26-4674-979f-283aeb211fb7" />
 
 ## Features
