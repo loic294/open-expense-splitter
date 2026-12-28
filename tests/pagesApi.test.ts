@@ -2,6 +2,27 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onRequest } from "../client/functions/_middleware";
 
+test("the retired website permanently redirects every page to the promotional homepage without leaking paths or queries", async () => {
+  for (const protocol of ["https:", "http:"]) {
+    for (const path of [
+      "/", "/home", "/login", "/groups/private-id?invite=private-token",
+      "/docs/help/splitting.html?q=shares", "/assets/index.js", "/sw.js",
+      "/apiary", "/.well-known/other",
+    ]) {
+      const response = await onRequest({
+        request: new Request(`${protocol}//open-expense-splitter.loicba.me${path}`),
+        env: {
+          DOCS_ORIGIN: "https://docs.openexpensesplitter.com",
+          BACKEND_API: { fetch: async () => { throw new Error("Retired pages must not reach the API"); } },
+        },
+        next: async () => { throw new Error("Retired pages must not serve the app"); },
+      });
+      assert.equal(response.status, 301);
+      assert.equal(response.headers.get("Location"), "https://openexpensesplitter.com/");
+    }
+  }
+});
+
 test("Pages forwards API bodies, authorization and the public URL without changing OAuth responses", async () => {
   const request = new Request("https://open-expense-splitter.loicba.me/api/mcp", {
     method: "POST",
@@ -33,19 +54,21 @@ test("Pages forwards API roots and all OAuth discovery paths but leaves frontend
     "/.well-known/oauth-protected-resource/api/mcp",
   ]) {
     const response = await onRequest({
-      request: new Request(`https://app.test${path}`),
+      request: new Request(`https://open-expense-splitter.loicba.me${path}`),
       env: { BACKEND_API: { fetch: async (request) => Response.json({ path: new URL(request.url).pathname }) } },
       next: async () => { throw new Error("Expected the API service"); },
     });
     assert.equal((await response.json()).path, path);
   }
-  const frontend = new Response("frontend");
-  const response = await onRequest({
-    request: new Request("https://app.test/groups"),
-    env: { BACKEND_API: { fetch: async () => { throw new Error("Frontend must remain static"); } } },
-    next: async () => frontend,
-  });
-  assert.equal(response, frontend);
+  for (const host of ["app.openexpensesplitter.com", "open-expense-splitter.pages.dev", "localhost"]) {
+    const frontend = new Response("frontend");
+    const response = await onRequest({
+      request: new Request(`https://${host}/groups`),
+      env: { BACKEND_API: { fetch: async () => { throw new Error("Frontend must remain static"); } } },
+      next: async () => frontend,
+    });
+    assert.equal(response, frontend);
+  }
 });
 
 test("Pages returns an explicit JSON service error when the API binding is missing", async () => {

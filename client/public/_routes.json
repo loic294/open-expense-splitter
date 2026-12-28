@@ -1,12 +1,7 @@
 {
   "version": 1,
   "include": [
-    "/docs",
-    "/docs/*",
-    "/api",
-    "/api/*",
-    "/.well-known/oauth-protected-resource",
-    "/.well-known/oauth-protected-resource/*"
+    "/*"
   ],
   "exclude": []
 }

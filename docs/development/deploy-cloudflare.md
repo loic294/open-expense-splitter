@@ -104,14 +104,16 @@ Use this order so neither sign-in nor offline work is stranded:
 3. Keep the same Auth0 tenant, SPA client, downstream API audience, D1 database, and API Worker. Verify sign-in, existing groups, a saved change, invitation acceptance, and the installed/offline experience on the new app origin.
 4. Set `PUBLISH_PUBLIC_SITES=true` and run **Deploy website** and **Deploy docs**. Check all marketing routes, docs search, screenshots, and a directly loaded `.html` docs page on their custom domains.
 5. Set `APP_BASE_URL` and `PUBLIC_FRONTEND_URL` to `https://app.openexpensesplitter.com`, and `DOCS_BASE_URL` to `https://docs.openexpensesplitter.com`; run **Deploy app**. This updates invitations/CORS, app Help links, legacy docs redirects, and the post-logout website destination. It also makes the app domain open the dedicated login page when signed out.
-6. Recheck sign-in, sign-out, invitations, API forwarding, and `/docs/help/getting-started.html?from=migration` on the old address. The latter must redirect to the standalone guide, retaining the query.
+6. Recheck sign-in, sign-out, invitations, API forwarding, and `/docs/help/getting-started.html?from=migration` on the new app address. The latter must redirect to the standalone guide, retaining the query. Every website path on `open-expense-splitter.loicba.me` now returns a permanent (301) redirect to `https://openexpensesplitter.com/`, without forwarding paths or query strings.
 
 **Do not blanket-replace the old hostname in OAuth configuration.** `MCP_SERVER_URL`, `AUTH0_API_AUDIENCE`, connector resource identifiers, and the signed passkey-claim namespace are stable identities, not ordinary website links. Leave them unchanged in this migration and keep the old MCP endpoint reachable. A later MCP identity migration needs its own Auth0 and connector rollout.
 
-### Protect offline changes
+### Retired origin and offline changes
 
 Local browser storage and installed service workers belong to an origin. They cannot move to another hostname, even though server-side accounts and synced expenses stay the same.
 
-The old origin must keep serving the app, not an automatic redirect. Once `APP_BASE_URL` changes, it displays a migration notice; signed-in users with a pending queue, an unloaded offline account, or a sync error cannot use its migration link. Users still need to sign in and finish syncing **every account on every old device** before switching. Reinstall the PWA from the new origin and wait for offline readiness there. Do not clear the old site's data until all changes are verified on the server.
+The old website has been retired in favor of the promotional homepage. Its `/api` and `/api/*` endpoints and OAuth protected-resource discovery paths remain available for existing MCP clients; do not remove its custom domain. The redirect takes precedence over embedded documentation routes on this hostname only.
 
-To roll back the website links without changing data, restore the previous `APP_BASE_URL` and `PUBLIC_FRONTEND_URL`, unset `DOCS_BASE_URL` to return to embedded Help, and redeploy. Do not delete the old origin, database, or custom domains as part of this rollback.
+Previously installed service workers may still show a cached copy of the old app. Unsynced changes are not transferred by the redirect, and online access to the old app for recovery is no longer provided. Do not clear old browser data if it contains unverified changes. Reinstall the PWA from the new app origin and wait for offline readiness there.
+
+To restore online access to the old app for recovery, remove the legacy-host redirect in `client/functions/_middleware.ts` and redeploy. Changing `APP_BASE_URL` alone does not disable this redirect, and browsers may retain a cached permanent redirect. Do not delete the old origin, database, or custom domains as part of a rollback.
