@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "shared/**"
       - "tests/docs.*"
       - "package.json"
       - "package-lock.json"
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "shared/**"
       - "tests/docs.*"
       - "package.json"
       - "package-lock.json"

@@ -1,0 +1,21 @@
+---
+import Layout from "../layouts/Layout.astro";
+import SupportEmail from "../components/SupportEmail.astro";
+import { DOCS, SOURCE } from "../data/site";
+---
+<Layout title="Contact & support" description="Get help with Open Expense Splitter, contact support privately by email, or share a problem or feature request with the community on GitHub.">
+  <section class="mx-auto max-w-3xl px-5 py-18 md:py-24">
+    <p class="text-xs font-bold tracking-widest text-primary">HERE TO HELP</p>
+    <h1 class="mt-5 font-display text-5xl font-extrabold tracking-tight md:text-7xl">Contact & support</h1>
+    <p class="mt-6 text-lg leading-8 text-neutral/70">Have a question or need a hand? Start with the <a href={`${DOCS}/help/support.html`} class="link link-primary">troubleshooting guide</a>, or get in touch by email.</p>
+    <div class="my-10 rounded-3xl border border-neutral/15 bg-base-200 p-6 md:p-8">
+      <h2 class="mb-4 font-display text-2xl font-bold">Email support</h2>
+      <p class="mb-6 leading-7 text-neutral/70">Reveal the address to open your email app or copy it. Keeping it hidden until you click helps reduce automated email harvesting.</p>
+      <SupportEmail />
+    </div>
+    <h2 class="font-display text-2xl font-bold">Help us help you</h2>
+    <p class="mt-4 leading-8 text-neutral/70">Include what you were trying to do, what happened, your browser and device, and any error message. Never send passwords, sign-in tokens, bank details, or private expense data. There is no promised response time.</p>
+    <p class="mt-4 leading-8 text-neutral/70">For a suspected security issue, email support privately rather than posting details publicly.</p>
+    <p class="mt-6 leading-8">For non-private bug reports and feature requests, <a href={`${SOURCE}/issues`} class="link link-primary">open an issue on GitHub</a>. A GitHub account is required.</p>
+  </section>
+</Layout>

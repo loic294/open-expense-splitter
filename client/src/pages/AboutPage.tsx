@@ -69,7 +69,7 @@ export default function AboutPage() {
             <a href={source} className="link link-hover">Source on GitHub</a>
             <Link to="/terms" className="link link-hover">Terms of Service</Link>
             <Link to="/privacy" className="link link-hover">Privacy Policy</Link>
-            <a href="https://loicbellemarealford.ca/about" className="link link-hover">Contact</a>
+            <a href="https://openexpensesplitter.com/contact/" className="link link-hover">Contact</a>
             <a href="https://buymeacoffee.com/loicba" className="link link-hover">Buy me a coffee</a>
           </nav>
           <p className="text-sm leading-6 text-base-content/70">

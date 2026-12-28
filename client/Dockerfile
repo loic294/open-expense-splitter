@@ -3,6 +3,7 @@ WORKDIR /app/docs
 COPY docs/package.json ./
 RUN npm install
 COPY docs/ ./
+COPY shared/ /app/shared/
 RUN npm run build
 
 FROM node:20-alpine

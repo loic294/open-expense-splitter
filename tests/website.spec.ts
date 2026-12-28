@@ -1,10 +1,43 @@
 import { test, expect } from "@playwright/test";
 
 const paths = [
-  "/", "/features/", "/pricing/", "/about/", "/compare/",
+  "/", "/features/", "/pricing/", "/about/", "/compare/", "/contact/",
   "/compare/splitwise/", "/compare/settle-up/", "/compare/tricount/",
   "/use-cases/", "/use-cases/dinner-with-friends/", "/use-cases/travel/", "/use-cases/households/",
 ];
+
+test("contact email is absent from page source and revealed only on request", async ({ page, request }) => {
+  const response = await request.get("/contact/");
+  expect(await response.text()).not.toContain("support@openexpensesplitter.com");
+  expect(await response.text()).not.toContain("mailto:");
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(page).toHaveURL(/\/contact\/$/);
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Reveal support email" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+  await expect(page.getByRole("button", { name: "Reveal support email" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("email reveal waits for its script before accepting clicks", async ({ page }) => {
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
+  await page.route("**/*.js", async (route) => {
+    await scriptsReady;
+    await route.continue();
+  });
+  try {
+    await page.goto("/contact/", { waitUntil: "commit" });
+    await expect(page.getByRole("button", { name: "Reveal support email" })).toBeDisabled();
+  } finally {
+    releaseScripts();
+  }
+  await page.getByRole("button", { name: "Reveal support email" }).click();
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+});
 
 test("all marketing routes have content, working local links and images, and fit the viewport", async ({ page, request }, testInfo) => {
   const checked = new Set<string>();

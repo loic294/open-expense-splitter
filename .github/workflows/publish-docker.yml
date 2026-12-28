@@ -8,6 +8,7 @@ on:
       - "client/**"
       - "server/**"
       - "docs/**"
+      - "shared/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/publish-docker.yml"

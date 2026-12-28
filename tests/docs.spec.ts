@@ -8,6 +8,41 @@ const pages = [
     readdirSync(`docs/${section}`).filter((file) => file.endsWith(".md")).map((file) => `${section}/${file}`)),
 ];
 
+test("email reveal is disabled until the contact page is interactive", async ({ page }) => {
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
+  await page.route("**/*.js", async (route) => {
+    await scriptsReady;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${base}help/contact.html`, { waitUntil: "commit" });
+    await expect(page.getByRole("button", { name: "Reveal support email" })).toBeDisabled();
+  } finally {
+    releaseScripts();
+  }
+  await page.getByRole("button", { name: "Reveal support email" }).click();
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+});
+
+test("support contact works after client navigation without publishing the email in HTML", async ({ page, request }) => {
+  const route = `${base}help/contact.html`;
+  const response = await request.get(route);
+  expect(await response.text()).not.toContain("support@openexpensesplitter.com");
+  expect(await response.text()).not.toContain("mailto:");
+  await page.goto(`${base}help/support.html`);
+  await page.getByRole("link", { name: "contact support privately by email" }).click();
+  await expect(page).toHaveURL(route);
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Reveal support email" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+  await page.reload();
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+});
+
 test("every guide and its internal links and screenshots are served as documentation", async ({ page, request }) => {
   const descriptions = new Set<string>();
   for (const file of pages) {
