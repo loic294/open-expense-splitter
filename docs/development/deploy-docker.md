@@ -1,3 +1,7 @@
+---
+description: Build and run your own Open Expense Splitter instance from source with Docker Compose and persistent database storage.
+---
+
 # Run Docker from source
 
 Docker starts the website and server in separate containers. The checked-in Compose file is a development setup with live source updates, not a hardened production server.

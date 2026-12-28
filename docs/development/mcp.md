@@ -1,3 +1,7 @@
+---
+description: Configure the Open Expense Splitter MCP endpoint and Auth0 OAuth permissions so AI assistants can access expenses on a user's behalf.
+---
+
 # Set up MCP
 
 MCP lets an AI assistant work with your expenses after you sign in and give permission. It uses your existing account, not a shared API key.

@@ -13,7 +13,7 @@ export default defineConfig({
   ],
   webServer: {
     cwd: path.resolve(__dirname, ".."),
-    command: "npm run preview --workspace=website -- --port 4322",
+    command: "npm exec --workspace=website -- wrangler dev --ip 127.0.0.1 --port 4322 --local --local-upstream 127.0.0.1",
     url: "http://127.0.0.1:4322",
     reuseExistingServer: false,
     timeout: 60000,

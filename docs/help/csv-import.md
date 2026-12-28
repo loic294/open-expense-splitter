@@ -1,3 +1,7 @@
+---
+description: Import shared expenses from CSV, map columns and participants, preview transactions, and reuse saved import mapping presets.
+---
+
 # Import a CSV file
 
 A CSV file is a plain-text table exported by a spreadsheet or another app. Importing can save time when you already have a list of expenses.

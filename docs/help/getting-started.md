@@ -1,3 +1,7 @@
+---
+description: Create your first group, add shared expenses, invite friends, and understand who owes whom in Open Expense Splitter.
+---
+
 # Getting started
 
 Open Expense Splitter keeps a list of shared expenses and works out who owes whom. Use a separate group for each trip, household, or event.

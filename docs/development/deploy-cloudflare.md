@@ -1,3 +1,7 @@
+---
+description: Deploy Open Expense Splitter with Cloudflare Workers, Pages and D1, configure custom domains, and publish the website and docs.
+---
+
 # Deploy to Cloudflare
 
 Cloudflare hosts the expense app with **Pages**, runs the API with **Workers**, and stores data in **D1**. Separate **Workers Static Assets** deployments serve the promotional website and documentation. The repository's **Deploy to Cloudflare** workflow manages these deployments.
@@ -75,7 +79,7 @@ The prepared layout is:
 | `app.openexpensesplitter.com` | Existing Pages project `open-expense-splitter` | `client/dist` |
 | `docs.openexpensesplitter.com` | Worker `open-expense-splitter-docs` | `docs/.vitepress/dist` |
 
-The two static Workers declare their custom domains in `website/wrangler.jsonc` and `docs/wrangler.jsonc`. Their deployment requires the zone to be active in the deployment account and token permissions for Workers custom domains/DNS as well as the existing deployments. Check for conflicting DNS records before enabling publication.
+The website and docs Workers declare their custom domains in `website/wrangler.jsonc` and `docs/wrangler.jsonc`. The website also declares `www.openexpensesplitter.com`; its Worker permanently redirects HTTP and `www` requests to `https://openexpensesplitter.com`, preserving the path and query. Local previews are not redirected. Their deployment requires the zone to be active in the deployment account and token permissions for Workers custom domains/DNS as well as the existing deployments. Check for conflicting DNS records before enabling publication.
 
 Use this order so neither sign-in nor offline work is stranded:
 

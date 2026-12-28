@@ -1,3 +1,7 @@
+---
+description: Create expense groups, add temporary members, invite people, and manage shared group access in Open Expense Splitter.
+---
+
 # Groups & invitations
 
 A group keeps one set of shared expenses together. Members can see that group's expenses and balances.

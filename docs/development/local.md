@@ -1,3 +1,7 @@
+---
+description: Set up a local Open Expense Splitter development environment and run the frontend, backend, and documentation.
+---
+
 # Work locally
 
 You need Git and Node.js 20.19 or later in the Node 20 release line. You also need [Auth0 sign-in settings](./auth0.md). Docker is optional.

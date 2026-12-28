@@ -1,3 +1,7 @@
+---
+description: Connect compatible AI assistants to Open Expense Splitter through MCP using client-specific OAuth setup and approved account permissions.
+---
+
 # Connect an AI assistant
 
 Complete [Set up MCP](./mcp.md) first. Each client needs its **own** Auth0 application, and each person signs in with their own expense account.

@@ -1,3 +1,7 @@
+---
+description: Understand hosted security protections, group visibility, unencrypted offline copies, and the limitations of Open Expense Splitter.
+---
+
 # Security & your data
 
 Open Expense Splitter is for everyday shared expenses, not sensitive financial records. This page explains the protections in the [public Cloudflare instance](https://app.openexpensesplitter.com), and their limits.

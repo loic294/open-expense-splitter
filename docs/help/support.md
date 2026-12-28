@@ -1,3 +1,7 @@
+---
+description: Troubleshoot Open Expense Splitter, protect unsynced expenses, report issues safely, and find support and privacy information.
+---
+
 # Support & troubleshooting
 
 ## Something is not working

@@ -1,3 +1,7 @@
+---
+description: Configure Auth0 sign-in for your Open Expense Splitter instance, including application URLs and environment settings.
+---
+
 # Set up sign-in
 
 Auth0 is the service that lets users sign in. A regular web app needs a **Single Page Application** in Auth0. MCP needs extra settings described in [Set up MCP](./mcp.md).

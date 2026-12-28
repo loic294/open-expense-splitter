@@ -7,6 +7,7 @@ export const scenarios = [
   {
     slug: "dinner-with-friends",
     label: "Dinner with friends",
+    searchTitle: "Dinner Bill Splitter for Friends",
     icon: "🍽️",
     color: "bg-accent",
     eyebrow: "MORE GOOD FOOD. LESS MENTAL MATH.",
@@ -24,6 +25,7 @@ export const scenarios = [
   {
     slug: "travel",
     label: "Trips & adventures",
+    searchTitle: "Trip Expense Splitter & Multiple Currencies",
     icon: "✳",
     color: "bg-success",
     eyebrow: "COLLECT MEMORIES. NOT IOUS.",
@@ -41,6 +43,7 @@ export const scenarios = [
   {
     slug: "households",
     label: "Homes & roommates",
+    searchTitle: "Roommate & Household Expense Splitter",
     icon: "⌂",
     color: "bg-info",
     eyebrow: "SHARE A HOME. NOT A SPREADSHEET.",

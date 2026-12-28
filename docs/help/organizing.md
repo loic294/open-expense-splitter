@@ -1,3 +1,7 @@
+---
+description: Organize shared expenses with categories, tags and emojis, update multiple expenses, and choose visible columns in Open Expense Splitter.
+---
+
 # Categories, tags & bulk changes
 
 ## Categories and tags

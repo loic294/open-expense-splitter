@@ -1,13 +1,28 @@
 import { defineConfig } from "vitepress";
 
 const standalone = process.env.DOCS_STANDALONE === "true";
+const canonicalOrigin = "https://docs.openexpensesplitter.com";
 
 export default defineConfig({
+  lang: "en",
   title: "Open Expense Splitter Docs",
   description: "Help with shared expenses, and a guide to running your own app.",
   base: standalone ? "/" : "/docs/",
   outDir: standalone ? ".vitepress/dist" : "../client/public/docs",
   head: [["link", { rel: "icon", type: "image/svg+xml", href: standalone ? "/logo.svg" : "/docs/logo.svg" }]],
+  sitemap: standalone ? { hostname: canonicalOrigin } : undefined,
+  transformPageData(pageData) {
+    pageData.frontmatter.head ??= [];
+    if (pageData.relativePath === "404.md") {
+      pageData.frontmatter.head.push(["meta", { name: "robots", content: "noindex" }]);
+      return;
+    }
+    const path = pageData.relativePath.replace(/index\.md$/, "").replace(/\.md$/, ".html");
+    pageData.frontmatter.head.push(["link", {
+      rel: "canonical",
+      href: `${canonicalOrigin}/${path}`,
+    }]);
+  },
   themeConfig: {
     logo: "/logo.svg",
     siteTitle: "Open Expense Splitter Docs",

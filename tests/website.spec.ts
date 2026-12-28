@@ -16,6 +16,20 @@ test("all marketing routes have content, working local links and images, and fit
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://openexpensesplitter.com${path}`);
+    const metadata = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
+    expect(metadata["@context"]).toBe("https://schema.org");
+    expect(metadata["@graph"]).toContainEqual(expect.objectContaining({
+      "@type": "WebPage", url: `https://openexpensesplitter.com${path}`,
+    }));
+    if (path === "/") {
+      expect(metadata["@graph"]).toContainEqual(expect.objectContaining({
+        "@type": "SoftwareApplication",
+        offers: expect.objectContaining({ price: "0", priceCurrency: "USD" }),
+      }));
+    } else {
+      const breadcrumbs = metadata["@graph"].find((item: { "@type": string }) => item["@type"] === "BreadcrumbList");
+      expect(breadcrumbs.itemListElement.at(-1).item).toBe(`https://openexpensesplitter.com${path}`);
+    }
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
     const targets = await page.locator("a[href], img[src]").evaluateAll((elements) =>
@@ -36,6 +50,28 @@ test("all marketing routes have content, working local links and images, and fit
     }
   }
   expect(errors).toEqual([]);
+});
+
+test("static discovery metadata and search-focused titles are available", async ({ request, page }) => {
+  const index = await request.get("/sitemap-index.xml");
+  expect(index.status()).toBe(200);
+  expect(await index.text()).toContain("https://openexpensesplitter.com/sitemap-0.xml");
+  const sitemap = await request.get("/sitemap-0.xml");
+  expect(sitemap.status()).toBe(200);
+  for (const path of paths) expect(await sitemap.text()).toContain(`<loc>https://openexpensesplitter.com${path}</loc>`);
+  expect(await sitemap.text()).not.toContain("/404");
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap: https://openexpensesplitter.com/sitemap-index.xml");
+
+  await page.goto("/");
+  await expect(page).toHaveTitle(/Free Shared Expense Tracker/);
+  const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect(image).toMatch(/^https:\/\/openexpensesplitter.com\//);
+  expect((await request.get(new URL(image!).pathname)).status()).toBe(200);
+  await page.goto("/use-cases/travel/");
+  await expect(page).toHaveTitle(/Trip Expense Splitter/);
+  const missing = await page.goto("/not-a-real-page/");
+  expect(missing?.status()).toBe(404);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
 });
 
 test("native demo supports scenes, devices, and reduced-motion playback control", async ({ page }) => {

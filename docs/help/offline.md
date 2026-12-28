@@ -1,3 +1,7 @@
+---
+description: Install Open Expense Splitter as a PWA, prepare it online, edit expenses offline, and resolve sync conflicts without losing pending changes.
+---
+
 # Install & work offline
 
 ## Install the app

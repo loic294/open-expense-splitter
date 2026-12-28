@@ -1,3 +1,7 @@
+---
+description: Update your profile, manage contacts and login methods, and customize personal and group themes in Open Expense Splitter.
+---
+
 # Profile, contacts & appearance
 
 ## Update your display name

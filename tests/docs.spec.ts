@@ -9,6 +9,7 @@ const pages = [
 ];
 
 test("every guide and its internal links and screenshots are served as documentation", async ({ page, request }) => {
+  const descriptions = new Set<string>();
   for (const file of pages) {
     const route = `${base}${file.replace(/index\.md$/, "").replace(/\.md$/, ".html")}`;
     const response = await page.goto(route);
@@ -17,6 +18,12 @@ test("every guide and its internal links and screenshots are served as documenta
     const title = source.match(/^# (.+)$/m)?.[1] || source.match(/^  text: (.+)$/m)?.[1];
     if (!title) throw new Error(`Missing page heading in docs/${file}`);
     await expect(page.locator(".VPContent h1")).toHaveText(title);
+    const canonical = `https://docs.openexpensesplitter.com/${file.replace(/index\.md$/, "").replace(/\.md$/, ".html")}`;
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(description?.length, route).toBeGreaterThan(50);
+    expect(descriptions.has(description!), `Duplicate description at ${route}`).toBe(false);
+    descriptions.add(description!);
     const favicon = await page.locator('link[rel="icon"]').getAttribute("href");
     expect(favicon).toBe(`${base}logo.svg`);
     expect((await request.get(favicon!)).status()).toBe(200);
@@ -31,6 +38,28 @@ test("every guide and its internal links and screenshots are served as documenta
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route).toBe(true);
   }
+});
+
+test("standalone docs publish their sitemap and serve directory and legacy links without hiding 404s", async ({ request }) => {
+  test.skip(base !== "/", "Standalone Workers routing only");
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.status()).toBe(200);
+  const xml = await sitemap.text();
+  for (const file of pages) {
+    const path = file.replace(/index\.md$/, "").replace(/\.md$/, ".html");
+    expect(xml).toContain(`<loc>https://docs.openexpensesplitter.com/${path}</loc>`);
+  }
+  expect(xml).not.toContain("/404");
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap: https://docs.openexpensesplitter.com/sitemap.xml");
+  for (const path of ["/", "/development/", "/help/getting-started.html"]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(await response.text()).toContain("VPContent");
+  }
+  const legacy = await request.get("/docs/help/splitting.html?from=old-site", { maxRedirects: 0 });
+  expect(legacy.status()).toBe(301);
+  expect(legacy.headers().location).toMatch(/\/help\/splitting\.html\?from=old-site$/);
+  expect((await request.get("/missing-guide.html")).status()).toBe(404);
 });
 
 test("Help and Development navigation and local search work without sign-in", async ({ page }, testInfo) => {
