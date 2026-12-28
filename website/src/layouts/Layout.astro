@@ -35,9 +35,7 @@ const nav = [
     <header class="sticky top-0 z-30 border-b border-neutral/10 bg-base-100/95 backdrop-blur-md">
       <div class="mx-auto flex min-h-23 max-w-7xl items-center justify-between gap-5 px-5 md:px-10">
         <a href="/" aria-label="Open Expense Splitter home" class="flex shrink-0 items-center gap-2.5">
-          <span class="grid size-11 place-items-center rounded-xl border border-neutral/15 bg-secondary">
-            <img src={logo.src} alt="" width="31" height="31" />
-          </span>
+          <img src={logo.src} alt="" width="48" height="40" class="h-10 w-12 object-contain" />
           <span class="font-display text-lg leading-[1.05] font-extrabold tracking-tight">open expense<br />splitter<span class="text-primary">.</span></span>
         </a>
         <nav aria-label="Main navigation" class="hidden items-center gap-7 text-sm font-semibold lg:flex">
@@ -58,8 +56,7 @@ const nav = [
       <div class="mx-auto max-w-7xl px-5 pt-16 pb-7 md:px-10">
         <div class="grid gap-12 pb-14 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div>
-            <a href="/" aria-label="Open Expense Splitter home" class="mb-5 inline-block rounded-xl bg-base-100 p-2"><img src={logo.src} alt="" width="42" height="42" /></a>
-            <br />
+            <a href="/" aria-label="Open Expense Splitter home" class="mb-5 block w-fit"><img src={logo.src} alt="" width="72" height="54" /></a>
             <a href="/" class="font-display text-3xl font-bold tracking-tight">Good times.<br />Fair shares.</a>
             <p class="mt-4 max-w-xs text-sm leading-6 text-neutral-content/65">A little less math.<br />A lot more living.</p>
             <a href={DONATE} class="mt-5 inline-flex items-center gap-2 text-sm text-secondary underline-offset-4 hover:underline">Made with care. Fueled by coffee. ↗</a>

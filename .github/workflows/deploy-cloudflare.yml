@@ -286,8 +286,9 @@ jobs:
         with:
           node-version: "20"
       - run: npm install
-      - name: Build standalone docs
-        run: npm run docs:build
+      - run: npx playwright install --with-deps chromium
+      - name: Build and verify standalone docs
+        run: npm run test:docs
         env:
           DOCS_STANDALONE: "true"
       - name: Deploy static docs to Workers

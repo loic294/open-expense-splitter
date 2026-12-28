@@ -60,11 +60,11 @@ test("native demo supports scenes, devices, and reduced-motion playback control"
   await expect(demo.getByRole("button", { name: "Play demo" })).toBeVisible();
 });
 
-test("autoplay alternates desktop and mobile and pauses for reduced motion", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "mobile", "The hero's position depends on the mobile viewport.");
+test("autoplay alternates desktop and mobile and pauses for reduced motion", async ({ page }) => {
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
+  await page.locator("expense-demo").scrollIntoViewIfNeeded();
   await expect(page.locator("expense-demo [data-pause]")).toBeVisible();
   await page.mouse.move(0, 0);
   await page.clock.fastForward(5100);
@@ -85,6 +85,7 @@ test("navigation, FAQs, pricing, and source links work without JavaScript", asyn
   await page.goto("/");
   await expect(page.locator("h1")).toContainText("Shared expenses.");
   await expect(page.getByRole("button", { name: "Pause demo" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "2. Split" })).toBeHidden();
   await page.locator("summary").filter({ hasText: "Does it move money?" }).click();
   await expect(page.getByText("It calculates balances and suggests reimbursements.", { exact: false })).toBeVisible();
   if (testInfo.project.name === "mobile") {

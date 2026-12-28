@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
 
+const standalone = process.env.DOCS_STANDALONE === "true";
+
 export default defineConfig({
   testDir: ".",
   outputDir: "../test-results/docs",
@@ -13,7 +15,9 @@ export default defineConfig({
   ],
   webServer: {
     cwd: path.resolve(__dirname, ".."),
-    command: "cd client && npx tsc && npx vite build && npm run preview -- --host 127.0.0.1 --port 4175 --strictPort",
+    command: standalone
+      ? "npm run preview --workspace=docs -- --host 127.0.0.1 --port 4175"
+      : "cd client && npx tsc && npx vite build && npm run preview -- --host 127.0.0.1 --port 4175 --strictPort",
     url: "http://127.0.0.1:4175",
     reuseExistingServer: false,
     timeout: 180000,
