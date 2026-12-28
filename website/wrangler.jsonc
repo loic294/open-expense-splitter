@@ -8,8 +8,7 @@
     "not_found_handling": "404-page"
   },
   "routes": [
-    { "pattern": "openexpensesplitter.com", "custom_domain": true },
-    { "pattern": "www.openexpensesplitter.com", "custom_domain": true }
+    { "pattern": "openexpensesplitter.com", "custom_domain": true }
   ],
   "observability": {
     "enabled": true,

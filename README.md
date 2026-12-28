@@ -14,7 +14,7 @@ The public domain layout is:
 | Expense app | https://app.openexpensesplitter.com |
 | Help and development documentation | https://docs.openexpensesplitter.com |
 
-The domain cutover is staged; see [the deployment guide](docs/development/deploy-cloudflare.md#move-the-hosted-sites-to-the-new-domains) for prerequisites. Keep the old app address available for syncing offline changes.
+See [the deployment guide](docs/development/deploy-cloudflare.md#move-the-hosted-sites-to-the-new-domains) for Cloudflare setup and migration prerequisites. The old app address remains available for syncing offline changes.
 
 Run `npm run docs:dev` to edit the VitePress site. Client production builds and frontend Docker images include it at `/docs/`. See [updating the documentation](docs/development/documentation.md) for builds and screenshot capture.
 
