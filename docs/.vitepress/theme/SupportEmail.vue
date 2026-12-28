@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { revealSupportEmail } from "../../../shared/supportEmail";
 
 const email = ref("");
+const ready = ref(false);
+onMounted(() => { ready.value = true; });
 </script>
 
 <template>
@@ -10,6 +12,7 @@ const email = ref("");
     <button
       type="button"
       class="VPButton medium brand"
+      :disabled="!ready"
       :aria-expanded="!!email"
       aria-controls="support-address"
       @click="email = revealSupportEmail()"

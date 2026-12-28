@@ -8,6 +8,24 @@ const pages = [
     readdirSync(`docs/${section}`).filter((file) => file.endsWith(".md")).map((file) => `${section}/${file}`)),
 ];
 
+test("email reveal is disabled until the contact page is interactive", async ({ page }) => {
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
+  await page.route("**/*.js", async (route) => {
+    await scriptsReady;
+    await route.continue();
+  });
+  try {
+    await page.goto(`${base}help/contact.html`, { waitUntil: "commit" });
+    await expect(page.getByRole("button", { name: "Reveal support email" })).toBeDisabled();
+  } finally {
+    releaseScripts();
+  }
+  await page.getByRole("button", { name: "Reveal support email" }).click();
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+});
+
 test("support contact works after client navigation without publishing the email in HTML", async ({ page, request }) => {
   const route = `${base}help/contact.html`;
   const response = await request.get(route);

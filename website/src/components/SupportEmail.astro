@@ -1,5 +1,5 @@
 <div data-support-email>
-  <button type="button" class="btn btn-primary" aria-expanded="false" aria-controls="support-address">Reveal support email</button>
+  <button type="button" class="btn btn-primary" disabled aria-expanded="false" aria-controls="support-address">Reveal support email</button>
   <p id="support-address" aria-live="polite" class="mt-4 break-all"></p>
   <noscript><p class="mt-4">Enable JavaScript to reveal the email, or use the GitHub link below for non-private questions.</p></noscript>
 </div>
@@ -20,5 +20,6 @@
       output.replaceChildren(link);
       button.setAttribute("aria-expanded", "true");
     }, { once: true });
+    button.disabled = false;
   }
 </script>
