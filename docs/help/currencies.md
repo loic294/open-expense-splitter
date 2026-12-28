@@ -1,3 +1,7 @@
+---
+description: Record expenses in their original currencies and view converted group balances and reports using date-based exchange rates.
+---
+
 # Currencies
 
 Each expense has its own currency. Keep the currency shown on the original receipt.

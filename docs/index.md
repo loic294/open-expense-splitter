@@ -1,6 +1,7 @@
 ---
 layout: home
 title: Help with shared expenses
+description: Learn to split shared expenses, manage groups, settle balances, use the app offline, or host your own Open Expense Splitter.
 hero:
   text: Help with shared expenses
   tagline: Step-by-step help for your groups and expenses, plus guides to running your own copy.

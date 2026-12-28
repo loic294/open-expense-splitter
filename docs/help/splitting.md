@@ -1,3 +1,7 @@
+---
+description: Split a shared expense equally, by exact amount, or by percentage, and choose which group members participate in each cost.
+---
+
 # Choose who shares a cost
 
 The **payer** is the person who paid at the time. The **split** is the set of people who should share that cost. They do not have to be the same.

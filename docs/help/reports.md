@@ -1,3 +1,7 @@
+---
+description: Explore and filter shared expense charts by payer, member share, category, and tag in your group's display currency.
+---
+
 # Report insights
 
 Choose **Report insights** above the group summary to explore where the money went.

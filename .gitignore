@@ -36,5 +36,6 @@ playwright-report/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 website/.astro/
+website/worker-configuration.d.ts
 .wrangler/
 client/public/docs/

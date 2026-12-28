@@ -1,3 +1,7 @@
+---
+description: Understand group balances and repayment suggestions, then record reimbursements after paying other members outside Open Expense Splitter.
+---
+
 # Balances & reimbursements
 
 Open **Group summary** above the expenses. It shows the total, what each person paid, their share, and whether they owe money or are owed money.

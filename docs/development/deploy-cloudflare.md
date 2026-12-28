@@ -1,3 +1,7 @@
+---
+description: Deploy Open Expense Splitter with Cloudflare Workers, Pages and D1, configure custom domains, and publish the website and docs.
+---
+
 # Deploy to Cloudflare
 
 Cloudflare hosts the expense app with **Pages**, runs the API with **Workers**, and stores data in **D1**. Separate **Workers Static Assets** deployments serve the promotional website and documentation. Three independent GitHub Actions workflows manage publication.
@@ -65,9 +69,19 @@ After the domain cutover, open [the app](https://app.openexpensesplitter.com), [
 
 The API stays at `/api/*`; Pages forwards those requests through the `BACKEND_API` binding in `client/wrangler.toml`. Documentation is static and does not need sign-in.
 
+### API routing
+
+Pages Functions forward `/api/*` and OAuth protected-resource discovery to the API Worker through the service binding. They preserve the original public URL, authentication headers, request body, response status, and OAuth challenges. Other pages and assets remain static. Cloudflare frontend builds use same-origin requests rather than embedding the `workers.dev` URL.
+
+The promotional and standalone documentation sites use separate Workers Static Assets deployments. They do not receive app authentication tokens or proxy API requests. The existing MCP URL and Auth0 API audience stay unchanged during the domain migration.
+
+Local and Docker deployments still use their configured backend URL, such as `http://localhost:3000`. The direct Worker URL remains available for diagnostics.
+
 ## Updates and backups
 
 Relevant commits to `main` deploy automatically through the path filters above. Review the relevant workflow result before assuming an update is live. Back up D1 before significant data changes.
+
+Apply `0004_offline_operations.sql` before deploying the offline-capable frontend and `0005_add_theme_preferences.sql` before deploying theme preferences. The workflow applies these migrations automatically; Docker initializes the equivalent table and columns.
 
 MCP is optional. Configure its additional variables and secret only after completing [Set up MCP](./mcp.md).
 
@@ -81,7 +95,7 @@ The prepared layout is:
 | `app.openexpensesplitter.com` | Existing Pages project `open-expense-splitter` | `client/dist` |
 | `docs.openexpensesplitter.com` | Worker `open-expense-splitter-docs` | `docs/.vitepress/dist` |
 
-The two static Workers declare their custom domains in `website/wrangler.jsonc` and `docs/wrangler.jsonc`. Their deployment requires the zone to be active in the deployment account and token permissions for Workers custom domains/DNS as well as the existing deployments. Check for conflicting DNS records before enabling publication.
+The website and docs Workers declare their custom domains in `website/wrangler.jsonc` and `docs/wrangler.jsonc`. The website also declares `www.openexpensesplitter.com`; its Worker permanently redirects HTTP and `www` requests to `https://openexpensesplitter.com`, preserving the path and query. Local previews are not redirected. Their deployment requires the zone to be active in the deployment account and token permissions for Workers custom domains/DNS as well as the existing deployments. Check for conflicting DNS records before enabling publication.
 
 Use this order so neither sign-in nor offline work is stranded:
 

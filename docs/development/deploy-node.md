@@ -1,3 +1,7 @@
+---
+description: Build and deploy Open Expense Splitter on your own Node.js server without Docker.
+---
+
 # Deploy with Node.js, without Docker
 
 This option is for a server you manage yourself. You need Node.js 20.19+ in the Node 20 release line, an HTTPS web server or reverse proxy, and a way to keep the backend process running.

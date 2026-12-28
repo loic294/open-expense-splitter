@@ -1,3 +1,6 @@
+/ /index.html 200
+/development /development/ 301
+/development/ /development/index.html 200
 /docs / 301
 /docs/ / 301
 /docs/* /:splat 301

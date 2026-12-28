@@ -1,3 +1,7 @@
+---
+description: Develop or self-host Open Expense Splitter with Cloudflare, Docker, or Node.js, configure Auth0, and connect AI assistants through MCP.
+---
+
 # Development
 
 This section is for people who want to run the project, make changes, or connect an AI assistant. Commands are shown exactly as you should enter them.
@@ -18,6 +22,8 @@ To publish your own copy, choose one option:
 | [Node.js without Docker](./deploy-node.md) | Managing your own server and website hosting |
 
 For AI assistants, start with [Set up MCP](./mcp.md), then [connect a client](./mcp-clients.md).
+
+For theme validation, offline preference restoration, and telemetry, see [Appearance and analytics](./appearance-analytics.md). To edit the help site, see [Update these docs](./documentation.md).
 
 ## Keep changes safe
 

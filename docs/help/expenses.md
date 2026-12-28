@@ -1,3 +1,7 @@
+---
+description: Record purchases, choose payers, edit shared expenses on desktop or mobile, and remove incorrect entries in Open Expense Splitter.
+---
+
 # Add & edit expenses
 
 ## Add an expense

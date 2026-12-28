@@ -3,7 +3,7 @@ import Layout from "../../layouts/Layout.astro";
 import CallToAction from "../../components/CallToAction.astro";
 import { scenarios } from "../../data/site";
 ---
-<Layout title="For every kind of together" description="Share dinner bills, travel costs, and household expenses with flexible splits and clear balances.">
+<Layout title="Split Expenses for Trips, Roommates & Dinners" description="Share dinner bills, travel costs, and household expenses with flexible splits and clear balances.">
   <header class="mx-auto max-w-4xl px-5 pt-18 pb-14 text-center md:pt-24"><p class="text-xs font-bold tracking-[0.18em] text-primary">FOR EVERY KIND OF TOGETHER</p><h1 class="mt-5 font-display text-5xl leading-[1.02] font-extrabold tracking-tight md:text-7xl">You bring the plans.<br /><span class="text-primary">We’ll bring the math.</span></h1><p class="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral/70">A table for six. A flight somewhere new. Your first place together. Every shared plan deserves a fair share.</p></header>
   <div class="mx-auto grid max-w-7xl gap-6 px-5 md:px-10 lg:grid-cols-3">{scenarios.map((scenario) => <a href={`/use-cases/${scenario.slug}/`} class:list={["flex flex-col rounded-3xl border border-neutral/15 p-8 transition-transform motion-safe:hover:-translate-y-1", scenario.color]}><span aria-hidden="true" class="self-end font-display text-8xl">{scenario.icon}</span><h2 class="mt-8 font-display text-3xl font-bold">{scenario.label}</h2><p class="mt-4 text-sm leading-7 text-neutral/75">{scenario.description}</p><span class="mt-7 font-bold">See how it fits ↗</span></a>)}</div>
   <CallToAction />

@@ -1,3 +1,7 @@
+---
+description: Run Open Expense Splitter using published Docker images instead of building the application from source.
+---
+
 # Run published Docker images
 
 The project publishes frontend and server images to GitHub Container Registry. This option avoids building them yourself.

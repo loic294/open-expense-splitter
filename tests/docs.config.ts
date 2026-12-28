@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     cwd: path.resolve(__dirname, ".."),
     command: standalone
-      ? "npm run preview --workspace=docs -- --host 127.0.0.1 --port 4175"
+      ? "npm exec --workspace=website -- wrangler dev --config ../docs/wrangler.jsonc --ip 127.0.0.1 --port 4175 --local"
       : "cd client && npx tsc && npx vite build && npm run preview -- --host 127.0.0.1 --port 4175 --strictPort",
     url: "http://127.0.0.1:4175",
     reuseExistingServer: false,
