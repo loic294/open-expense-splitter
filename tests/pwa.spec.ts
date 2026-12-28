@@ -59,6 +59,80 @@ async function seedOfflineAccount(page: Page, insights = false, currency = "USD"
   }, { insights, currency, groupsMode, memberCount });
 }
 
+test("the approved SVG is shared by the app, docs, favicon and install icons", async ({ page, request }, testInfo) => {
+  await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
+  await page.goto("/");
+  await seedOfflineAccount(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.reload();
+  const logo = page.getByRole("img", { name: "Open Expense Splitter logo", exact: true });
+  await expect(logo).toBeVisible();
+  const logoUrl = await logo.getAttribute("src");
+  if (!logoUrl) throw new Error("Missing app logo URL");
+  const approved = readFileSync("client/src/assets/OpenExpenseSplitterLogo.svg", "utf8");
+  for (const url of [logoUrl, "/favicon.svg", "/docs/logo.svg"]) {
+    const response = await request.get(url);
+    expect(response.ok(), url).toBe(true);
+    expect(await response.text(), url).toBe(approved);
+  }
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
+  const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute("href");
+  if (!manifestUrl) throw new Error("Missing install manifest");
+  const manifestResponse = await request.get(manifestUrl);
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = await manifestResponse.json() as { icons: { src: string; purpose?: string }[] };
+  const icons = [
+    { src: "/favicon.png" },
+    { src: "/apple-touch-icon.png" },
+    ...manifest.icons,
+  ];
+  expect(icons.some((icon) => icon.purpose === "maskable")).toBe(true);
+  const results = await page.evaluate(async ({ icons, logoUrl }) => {
+    const load = async (src: string) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image;
+    };
+    const vector = await load(logoUrl);
+    return Promise.all(icons.map(async (icon) => {
+      const image = await load(icon.src);
+      const size = image.naturalWidth;
+      const actual = document.createElement("canvas");
+      actual.width = actual.height = size;
+      actual.getContext("2d")!.drawImage(image, 0, 0);
+      const pixels = actual.getContext("2d")!.getImageData(0, 0, size, size).data;
+      const expected = document.createElement("canvas");
+      expected.width = expected.height = size;
+      const context = expected.getContext("2d")!;
+      const maskable = icon.purpose === "maskable";
+      if (maskable || icon.src.includes("apple-touch")) {
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, size, size);
+      }
+      const padding = maskable ? size / 8 : 0;
+      context.drawImage(vector, padding, padding, size - padding * 2, size - padding * 2);
+      const reference = context.getImageData(0, 0, size, size).data;
+      let error = 0;
+      let unsafePixels = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        for (let channel = 0; channel < 4; channel++) {
+          error += Math.abs(pixels[index + channel] - reference[index + channel]);
+        }
+        if (maskable && Math.hypot(index / 4 % size + 0.5 - size / 2, Math.floor(index / 4 / size) + 0.5 - size / 2) > size * 0.4) {
+          if (pixels.slice(index, index + 4).some((channel) => channel !== 255)) unsafePixels++;
+        }
+      }
+      return { src: icon.src, error: error / pixels.length, unsafePixels };
+    }));
+  }, { icons, logoUrl });
+  for (const result of results) {
+    expect(result.error, result.src).toBeLessThan(3);
+    expect(result.unsafePixels, result.src).toBe(0);
+  }
+  await page.screenshot({ path: testInfo.outputPath("logo-light.png"), fullPage: true, animations: "disabled" });
+});
+
 for (const memberCount of [4, 7]) {
   test(`group cards cap avatars at four and bottom-align Open with ${memberCount} members`, async ({ page }, testInfo) => {
     await page.route("https://analytics.loicbellemarealford.ca/**", (route) => route.abort());
@@ -524,12 +598,18 @@ test("the real Umami tracker receives SPA actions and errors without private dat
     context.fillRect(0, 0, 128, 128);
     context.drawImage(element, 0, 0, 128, 128);
     return {
+      paper: [...context.getImageData(20, 50, 1, 1).data],
+      yellow: [...context.getImageData(104, 68, 1, 1).data],
       background: [...context.getImageData(64, 8, 1, 1).data],
       corner: [...context.getImageData(0, 0, 1, 1).data],
     };
   });
-  expect(pixels.background).toEqual([255, 255, 255, 255]);
+  expect(pixels.background).toEqual([20, 20, 20, 255]);
   expect(pixels.corner).toEqual([20, 20, 20, 255]);
+  expect(pixels.paper.slice(0, 3).every((channel) => channel > 190)).toBe(true);
+  expect(pixels.yellow[0]).toBeGreaterThan(240);
+  expect(pixels.yellow[1]).toBeGreaterThan(180);
+  expect(pixels.yellow[2]).toBeLessThan(160);
   await page.screenshot({ path: testInfo.outputPath("dark-logo.png"), fullPage: true, animations: "disabled" });
   const actionCount = (name: string) => sent.filter((item) => item.type === "event" && item.payload.name === name).length;
   if (page.viewportSize()!.width < 768) await page.getByRole("button", { name: "Open main menu" }).click();

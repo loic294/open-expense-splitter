@@ -55,3 +55,9 @@ npm run test:docs
 ```
 
 The app's offline service worker does not cache the documentation or replace documentation pages with the app.
+
+## Shared logo
+
+The approved logo source is `client/src/assets/OpenExpenseSplitterLogo.svg`. Its Bricolage Grotesque ExtraBold currency symbols are outlined paths, so the SVG needs no external fonts or images. Keep the grey depth, golden-yellow face and diagonal split line; do not add a background or ground shadow.
+
+When updating the artwork, copy the same SVG to `docs/public/logo.svg` and `client/public/favicon.svg`, and regenerate the existing PNG logo, favicon, Apple touch icon and PWA icons from it. Keep the Apple touch icon on a white background. The separate `pwa-maskable-512x512.png` has a white background and extra padding to keep all artwork inside the central 80% safe-zone circle.
