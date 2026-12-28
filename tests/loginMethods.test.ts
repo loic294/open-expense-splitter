@@ -47,6 +47,14 @@ test("the homepage opens a dedicated login page and each choice selects its Auth
     await page.goto("http://login.test/");
     await page.getByRole("link", { name: "Login", exact: true }).click();
     await expect(page).toHaveURL("http://login.test/login");
+    const methods = page.getByRole("group", { name: "Sign-in methods" });
+    await expect(methods.getByRole("button").first()).toHaveText("Login with one-time password");
+    await expect(methods.getByRole("button").first()).toHaveClass(/btn-primary/);
+    await expect(methods.getByRole("separator")).toHaveText("Or continue with");
+    assert.equal(await methods.getByRole("separator").evaluate((element) =>
+      element.previousElementSibling?.textContent === "Login with passkey" &&
+      element.nextElementSibling?.textContent === "Login with Gmail"), true);
+    await expect(page.locator("footer")).toHaveCount(0);
     for (const [label, connection] of [
       ["Login with passkey", "Username-Password-Authentication"],
       ["Login with one-time password", "email"],
@@ -67,6 +75,58 @@ test("the homepage opens a dedicated login page and each choice selects its Auth
   } finally {
     await browser.close();
   }
+});
+
+test("signed-out app routes open login and preserve the original destination", async () => {
+  const bundle = await build({
+    stdin: {
+      contents: `
+        import React from "react";
+        import { createRoot } from "react-dom/client";
+        import { BrowserRouter, Routes, Route } from "react-router-dom";
+        import AuthGuard from "./client/src/components/AuthGuard";
+        import LoginPage from "./client/src/pages/LoginPage";
+        createRoot(document.getElementById("root")).render(
+          <BrowserRouter><Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<AuthGuard />}>
+              <Route path="/" element={<h1>Groups</h1>} />
+              <Route path="/groups/trip" element={<h1>Trip</h1>} />
+            </Route>
+          </Routes></BrowserRouter>
+        );`,
+      resolveDir: process.cwd(), loader: "tsx",
+    },
+    bundle: true, write: false, format: "iife", jsx: "automatic",
+    loader: { ".svg": "dataurl" }, define: { "import.meta.env": JSON.stringify({ VITE_LOGIN_VARIANT: "login" }) },
+    plugins: [{
+      name: "signed-out-fixture",
+      setup(build) {
+        build.onResolve({ filter: /^@auth0\/auth0-react$|offline\/context$/ }, (args) => ({ path: args.path, namespace: "fixture" }));
+        build.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
+          contents: path === "@auth0/auth0-react"
+            ? `export const useAuth0 = () => ({ isLoading: false, loginWithRedirect: async options => { window.loginOptions = options; } });`
+            : `export const useOffline = () => ({ authenticated: false, online: true });`,
+        }));
+      },
+    }],
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("http://login.test/**", route => route.fulfill({
+      contentType: "text/html", body: `<div id="root"></div><script>${bundle.outputFiles[0].text}</script>`,
+    }));
+    await page.goto("http://login.test/");
+    await expect(page).toHaveURL("http://login.test/login");
+    await expect(page.getByRole("button", { name: "Login with one-time password" })).toBeVisible();
+    await page.goto("http://login.test/groups/trip?tab=expenses#recent");
+    await expect(page).toHaveURL("http://login.test/login?returnTo=%2Fgroups%2Ftrip%3Ftab%3Dexpenses%23recent");
+    await page.getByRole("button", { name: "Login with one-time password" }).click();
+    assert.equal(await page.evaluate(() =>
+      (window as unknown as { loginOptions: { appState: { returnTo: string } } }).loginOptions.appState.returnTo),
+    "/groups/trip?tab=expenses#recent");
+  } finally { await browser.close(); }
 });
 
 test("account linking requires both proofs, verified email and passkey use, and protects existing expense accounts", async () => {

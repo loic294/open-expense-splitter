@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "client/**"
+      - "server/**"
+      - "docs/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/publish-docker.yml"
   workflow_dispatch:
     inputs:
       tag:

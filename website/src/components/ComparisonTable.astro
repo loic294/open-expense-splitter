@@ -1,14 +1,31 @@
 ---
-import { comparisonRows, competitors } from "../data/site";
+import { comparisonRows, competitors, ourFeatures } from "../data/site";
 interface Props { competitor?: (typeof competitors)[number]; }
 const { competitor } = Astro.props;
 const selected = competitor ? [competitor] : competitors;
 ---
+<p class="mb-3 text-xs text-neutral/65 md:hidden">Swipe the table sideways to compare every app.</p>
 <div class="overflow-x-auto rounded-2xl border border-neutral/15 bg-base-100" role="region" aria-label="Expense app comparison table, scroll horizontally on smaller screens" tabindex="0">
   <table class="table min-w-170 text-sm">
     <caption class="sr-only">Feature comparison: Open Expense Splitter and {selected.map((item) => item.name).join(", ")}. Checked December 28, 2026.</caption>
     <thead><tr class="border-neutral/15"><th scope="col" class="w-60 p-5 text-neutral/65">What matters to you</th><th scope="col" class="bg-primary p-5 text-primary-content">Open Expense Splitter</th>{selected.map((item) => <th scope="col" class="p-5 text-neutral">{item.name}</th>)}</tr></thead>
-    <tbody>{comparisonRows.map(([label, ours], index) => <tr class="border-neutral/10"><th scope="row" class="p-5 font-medium">{label}</th><td class="bg-primary/5 p-5 font-semibold text-primary">{ours}</td>{selected.map((item) => <td class="p-5 text-neutral/75">{item.values[index]}</td>)}</tr>)}</tbody>
+    <tbody>{comparisonRows.map(([key, label]) => <tr class="border-neutral/10">
+      <th scope="row" class="p-5 font-medium">{label}</th>
+      {[ourFeatures[key], ...selected.map((item) => item.features[key])].map((cell, index) => <td class:list={["min-w-52 p-5 align-top", index === 0 && "bg-primary/5"]}>
+        <div class="flex items-start gap-2">
+          <span aria-hidden="true" class:list={["grid size-7 shrink-0 place-items-center rounded-full text-lg leading-none font-extrabold", cell.status === "unavailable" ? "bg-error/10 text-error" : "bg-success text-success-content"]}>{cell.status === "unavailable" ? "✕" : "✓"}</span>
+          <div><span class="sr-only">{cell.status === "unavailable" ? "Not included. " : cell.status === "paid" ? "Available with a paid plan. " : cell.status === "assisted" ? "Available through an assistant. " : "Included. "}</span>
+            {cell.status === "paid" && <span class="badge badge-warning mb-2 h-auto min-h-6 py-1 text-[10px] font-bold">Requires paid plan</span>}
+            {cell.status === "assisted" && <span class="badge badge-secondary mb-2 h-auto min-h-6 py-1 text-[10px] font-bold">Via AI assistant + MCP</span>}
+            <p class="text-xs leading-6 text-neutral/80">{cell.text}</p>
+          </div>
+        </div>
+      </td>)}
+    </tr>)}</tbody>
   </table>
 </div>
-<p class="mt-4 text-xs leading-6 text-neutral/60">Checked December 28, 2026. “Check current plan” and “Not verified” mean the reviewed official sources did not establish the detail—not that a feature is missing. Plans, platforms, and availability can change. Offline capabilities differ between apps.</p>
+<p class="mt-4 text-xs leading-6 text-neutral/65">Checked December 28, 2026. <span class="font-bold text-success-content">✓</span> Available, subject to the label shown. <span class="font-bold text-error">✕</span> Not included in the published offering. MCP refers to a first-party integration, not community connectors. Receipt photos are not the same as OCR scanning. Offline setup and limitations differ. Prices vary by country, platform, and offer.</p>
+<div class="mt-8 grid gap-4 md:grid-cols-2">
+  <article class="rounded-2xl bg-primary/10 p-6"><h3 class="font-display text-xl font-bold">Open Expense Splitter</h3><p class="mt-3 font-bold">Hosted: $0 today · self-hosted software: $0</p><p class="mt-3 text-xs leading-6 text-neutral/75">All current app features included. Assistant subscriptions and your own hosting may cost extra. Non-commercial self-hosting under CC BY-NC 4.0; hosted pricing may change.</p></article>
+  {selected.map((item) => <article class="rounded-2xl border border-neutral/15 p-6"><h3 class="font-display text-xl font-bold">{item.name}</h3><p class="mt-3 font-bold">{item.price}</p><p class="mt-3 text-xs leading-6 text-neutral/75">{item.priceNote}</p></article>)}
+</div>

@@ -99,3 +99,31 @@ test("navigation, FAQs, pricing, and source links work without JavaScript", asyn
   await expect(page.locator("main")).toContainText("Hosted pricing may change");
   await context.close();
 });
+
+test("AI promotion, scenario guides, and comparison limits are explicit", async ({ page }) => {
+  for (const path of ["/", "/features/"]) {
+    await page.goto(path);
+    const ai = page.getByRole("region", { name: /A little help.*AI assistant/ });
+    await expect(ai).toContainText("Receipt reading happens in your assistant");
+    await expect(ai.getByRole("link", { name: "Connect your assistant" })).toHaveAttribute("href",
+      "https://docs.openexpensesplitter.com/development/mcp-clients.html");
+  }
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Feature requests" })).toHaveAttribute("href",
+    "https://github.com/loic294/open-expense-splitter/discussions/categories/feature-requests");
+  for (const scenario of ["travel", "households"]) {
+    await page.goto(`/use-cases/${scenario}/`);
+    await expect(page.getByRole("link", { name: /^See how it works/ })).toHaveCount(4);
+    await expect(page.getByRole("link", { name: "Walk through CSV imports" })).toHaveAttribute("href",
+      "https://docs.openexpensesplitter.com/help/csv-import.html");
+    await expect(page.locator('img[src*="csv-preview"]')).toHaveCount(1);
+  }
+  await page.goto("/compare/");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row", { name: /Read a receipt into an expense/ })).toContainText("Via AI assistant + MCP");
+  await expect(table.getByRole("row", { name: /Store receipt photos in the app/ })).toContainText("No built-in receipt attachment storage");
+  await expect(table.getByRole("row", { name: /Currency conversion/ })).toContainText("Requires paid plan");
+  const selfHosting = table.getByRole("row", { name: /^Self-hosting/ });
+  await expect(selfHosting.getByText("Not included.", { exact: true })).toHaveCount(3);
+  await expect(selfHosting.getByText("Included.", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("Free · Premium US$3.99/month or $19.99/year", { exact: true })).toBeVisible();
+});

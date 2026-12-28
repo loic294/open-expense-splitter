@@ -1,6 +1,6 @@
 # Deploy to Cloudflare
 
-Cloudflare hosts the expense app with **Pages**, runs the API with **Workers**, and stores data in **D1**. Separate **Workers Static Assets** deployments serve the promotional website and documentation. The repository's **Deploy to Cloudflare** workflow manages these deployments.
+Cloudflare hosts the expense app with **Pages**, runs the API with **Workers**, and stores data in **D1**. Separate **Workers Static Assets** deployments serve the promotional website and documentation. Three independent GitHub Actions workflows manage publication.
 
 ## Before you start
 
@@ -45,9 +45,15 @@ Use the official domain for `APP_BASE_URL`, not a temporary preview address: inv
 
 ## Publish
 
-Push your changes to `main`, or run **Deploy to Cloudflare** from GitHub's **Actions** tab.
+Merge or push your changes to `main`, or manually run the relevant workflow from GitHub's **Actions** tab. Pull requests run the matching checks without deploying.
 
-The workflow applies new database migrations, publishes the API Worker, builds the client **and these docs**, then publishes the Pages files and forwarding function.
+| Workflow | Automatic triggers | Publication |
+| --- | --- | --- |
+| **Deploy app** (`deploy-app.yml`) | `client/`, `server/`, app tests, or its workflow | Checks the app, applies migrations, publishes the API, then publishes Pages |
+| **Deploy website** (`deploy-website.yml`) | `website/`, website tests, its workflow, or the shared logo/screenshots | Checks and publishes the promotional site only |
+| **Deploy docs** (`deploy-docs.yml`) | `docs/`, docs tests, or its workflow | Checks and publishes standalone docs only |
+
+Root package manifests trigger all three because dependencies are shared. Screenshot updates under `docs/public/screenshots/` also rebuild the website that imports them. Each workflow has its own concurrency group, so unrelated sites can deploy independently. Manual publication is restricted to `main`. The app build retains embedded docs for legacy/self-hosted installations, but docs-only content changes do not redeploy the hosted app.
 
 If using your own domain, add it under the Pages project's **Custom domains** and follow Cloudflare's instructions. Add that address to Auth0's allowed URLs.
 
@@ -61,7 +67,7 @@ The API stays at `/api/*`; Pages forwards those requests through the `BACKEND_AP
 
 ## Updates and backups
 
-New commits to `main` deploy automatically. Review the workflow result before assuming an update is live. Back up D1 before significant data changes.
+Relevant commits to `main` deploy automatically through the path filters above. Review the relevant workflow result before assuming an update is live. Back up D1 before significant data changes.
 
 MCP is optional. Configure its additional variables and secret only after completing [Set up MCP](./mcp.md).
 
@@ -80,10 +86,10 @@ The two static Workers declare their custom domains in `website/wrangler.jsonc` 
 Use this order so neither sign-in nor offline work is stranded:
 
 1. Add `app.openexpensesplitter.com` to the existing Pages project's **Custom domains**. Wait for TLS and `/api/health` to work.
-2. In the existing Auth0 SPA application's settings, add `https://app.openexpensesplitter.com` to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**. Keep the old address in all three lists. Also add the origin to **Allowed Origins (CORS)** if that field is configured for this application.
+2. In the existing Auth0 SPA application's settings, add `https://app.openexpensesplitter.com` to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**. Add `https://openexpensesplitter.com` to **Allowed Logout URLs** as well: the hosted app returns there after online logout. Keep the old address in all three lists. Also add the app origin to **Allowed Origins (CORS)** if that field is configured for this application.
 3. Keep the same Auth0 tenant, SPA client, downstream API audience, D1 database, and API Worker. Verify sign-in, existing groups, a saved change, invitation acceptance, and the installed/offline experience on the new app origin.
-4. Set `PUBLISH_PUBLIC_SITES=true` and run the deployment workflow. Check all marketing routes, docs search, screenshots, and a directly loaded `.html` docs page on their custom domains.
-5. Set `APP_BASE_URL` and `PUBLIC_FRONTEND_URL` to `https://app.openexpensesplitter.com`, and `DOCS_BASE_URL` to `https://docs.openexpensesplitter.com`; redeploy. This updates invitations/CORS, app Help links, and legacy docs redirects. It also makes the app domain use the compact login screen instead of the legacy promotional screen.
+4. Set `PUBLISH_PUBLIC_SITES=true` and run **Deploy website** and **Deploy docs**. Check all marketing routes, docs search, screenshots, and a directly loaded `.html` docs page on their custom domains.
+5. Set `APP_BASE_URL` and `PUBLIC_FRONTEND_URL` to `https://app.openexpensesplitter.com`, and `DOCS_BASE_URL` to `https://docs.openexpensesplitter.com`; run **Deploy app**. This updates invitations/CORS, app Help links, legacy docs redirects, and the post-logout website destination. It also makes the app domain open the dedicated login page when signed out.
 6. Recheck sign-in, sign-out, invitations, API forwarding, and `/docs/help/getting-started.html?from=migration` on the old address. The latter must redirect to the standalone guide, retaining the query.
 
 **Do not blanket-replace the old hostname in OAuth configuration.** `MCP_SERVER_URL`, `AUTH0_API_AUDIENCE`, connector resource identifiers, and the signed passkey-claim namespace are stable identities, not ordinary website links. Leave them unchanged in this migration and keep the old MCP endpoint reachable. A later MCP identity migration needs its own Auth0 and connector rollout.

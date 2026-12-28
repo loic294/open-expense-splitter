@@ -4,12 +4,11 @@ import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import logo from "../assets/OpenExpenseSplitterLogo.svg";
 import { useAppData } from "../context/AppDataContext";
 import NavbarActionsContext from "../context/NavbarActionsContext";
-import Footer from "./Footer";
 import OfflineStatus from "./OfflineStatus";
 import { useOffline } from "../offline/context";
 import MemberAvatar from "./MemberAvatar";
 import OnboardingGuide from "./OnboardingGuide";
-import { isInvitePath } from "../utils/authRoutes";
+import { getWebsiteUrl, isInvitePath } from "../utils/authRoutes";
 
 export default function AppShell() {
   const { logout } = useAuth0();
@@ -35,6 +34,7 @@ export default function AppShell() {
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [replayGuide, setReplayGuide] = useState(false);
+  const [logoutError, setLogoutError] = useState<string>();
   const restoreGuideFocus = useCallback(() => {
     const summary = userDropdownRef.current?.querySelector("summary");
     if (summary?.getClientRects().length) summary.focus();
@@ -233,13 +233,32 @@ export default function AppShell() {
                   <li>
                     <button
                       type="button"
+                      className={location.pathname === "/about" ? "menu-active" : ""}
                       onClick={() => {
+                        navigate("/about");
                         closeDropdowns();
-                        clearSession();
-                        logout({
-                          logoutParams: { returnTo: window.location.origin },
-                          ...(online ? {} : { openUrl: false }),
-                        });
+                      }}
+                    >
+                      About
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        closeDropdowns();
+                        setLogoutError(undefined);
+                        try {
+                          clearSession();
+                          await logout({
+                            logoutParams: { returnTo: getWebsiteUrl() },
+                            ...(online ? {} : { openUrl: false }),
+                          });
+                          if (!online) navigate("/login", { replace: true });
+                        } catch (error) {
+                          console.error("[auth] Logout failed", error);
+                          setLogoutError("Could not finish signing out. Please try Logout again.");
+                        }
                       }}
                     >
                       Logout
@@ -251,6 +270,7 @@ export default function AppShell() {
           </div>
         </header>
         <OfflineStatus />
+        {logoutError && <div role="alert" className="alert alert-error m-3">{logoutError}</div>}
         {!bootstrapping && !!profile.email && !isInvitePath(location.pathname) &&
           (replayGuide || profile.onboarding_completed === 0) &&
           <OnboardingGuide restoreFocus={restoreGuideFocus} onComplete={async () => {
@@ -267,9 +287,6 @@ export default function AppShell() {
           ) : <Outlet />}
         </main>
 
-        <div className="p-4">
-          <Footer />
-        </div>
       </div>
     </NavbarActionsContext.Provider>
   );

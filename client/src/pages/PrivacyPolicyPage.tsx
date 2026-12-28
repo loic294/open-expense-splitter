@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import Footer from "../components/Footer";
 
 export default function PrivacyPolicyPage() {
   return (
@@ -333,7 +332,6 @@ export default function PrivacyPolicyPage() {
               </div>
             </section>
           </article>
-          <Footer />
         </div>
       </main>
     </div>

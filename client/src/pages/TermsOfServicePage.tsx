@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import Footer from "../components/Footer";
 
 export default function TermsOfServicePage() {
   return (
@@ -171,7 +170,6 @@ export default function TermsOfServicePage() {
               </div>
             </section>
           </article>
-          <Footer />
         </div>
       </main>
     </div>

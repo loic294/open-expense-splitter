@@ -14,6 +14,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
         import AppShell from "./client/src/components/AppShell";
         import TransactionSection from "./client/src/components/TransactionSection";
         import MemberAvatar from "./client/src/components/MemberAvatar";
+        import AboutPage from "./client/src/pages/AboutPage";
         const group = { id: "trip", name: "Trip", emoji: "", canEdit: true, members: [
           { id: "alice", name: "Alice", email: "alice@example.test" },
           { id: "bob", name: "Bob", email: "bob@example.test" },
@@ -24,6 +25,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
             <Routes><Route element={<AppShell />}>
               <Route path="/groups/trip" element={<TransactionSection group={group} />} />
               <Route path="/" element={<MemberAvatar member={{ id: "broken", name: "Broken image", picture: "/broken.png" }} />} />
+              <Route path="/about" element={<AboutPage />} />
               <Route path="/invites/group/token" element={<p>Confirm invitation</p>} />
             </Route></Routes>
           </MemoryRouter></AppDataProvider>
@@ -33,7 +35,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
     },
     bundle: true, write: false, format: "iife", jsx: "automatic",
     loader: { ".svg": "dataurl" },
-    define: { "import.meta.env": "{}" },
+    define: { "import.meta.env": JSON.stringify({ VITE_WEBSITE_URL: "https://openexpensesplitter.com" }) },
     plugins: [{
       name: "expense-issue-fixture",
       setup(build) {
@@ -52,9 +54,9 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
             export const useApiCall = () => api;
             export const isAuthenticationFailure = () => false;
           ` : path === "offline" ? `export const useOffline = () => ({
-            authenticated: true, user: { sub: "alice" }, online: true
+            authenticated: true, user: { sub: "alice" }, online: true, clearSession: () => { window.sessionCleared = true; }
           });`
-            : path === "auth" ? "export const useAuth0 = () => ({ logout() {} });"
+            : path === "auth" ? "export const useAuth0 = () => ({ logout: async options => { window.logoutOptions = options; } });"
             : "export const reportError = () => {}; export const trackEvent = () => {}; export const trackMutation = () => {};",
         }));
       },
@@ -120,8 +122,10 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
         await payer.getByRole("button", { name: "Bob", exact: true }).press("Enter");
         await expect(payer).not.toHaveAttribute("open", "");
       }
-      await page.getByRole("button", { name: /^Split:/ }).first().click();
+      await page.getByRole("button", { name: /^Split:/ }).first().press("Enter");
       const split = page.getByRole("dialog", { name: "Advanced split" });
+      assert.deepEqual(pageErrors, []);
+      await expect(split).toBeVisible();
       const mode = split.locator("select").filter({ has: page.locator('option[value="percent"]') });
       await mode.selectOption("percent");
       const shares = split.getByRole("spinbutton");
@@ -144,7 +148,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
       await split.getByRole("button", { name: "Save split" }).click();
       await expect.poll(() => expense.currency).toBe("CAD");
       assert.deepEqual(expense.split_data.values, { alice: 4, bob: 3, casey: 3 });
-      await page.getByRole("button", { name: /^Split:/ }).first().click();
+      await page.getByRole("button", { name: /^Split:/ }).first().press("Enter");
       await expect(split.getByRole("spinbutton").nth(0)).toHaveValue("4");
       await expect(split.getByRole("spinbutton").nth(1)).toHaveValue("3");
       await split.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -199,6 +203,22 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
       if (width === 390) await expect(page.getByRole("button", { name: "Open main menu" })).toBeFocused();
       else await expect(page.getByLabel("User profile menu for Alice")).toBeFocused();
       assert.equal(completed, 1);
+      await expect(page.locator("footer")).toHaveCount(0);
+      if (width === 390) await page.getByRole("button", { name: "Open main menu" }).click();
+      await profileMenu.locator("summary").click();
+      await profileMenu.getByRole("button", { name: "About", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "About Open Expense Splitter" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+      await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+      await expect(page.getByRole("link", { name: "Feature requests" })).toHaveAttribute("href",
+        "https://github.com/loic294/open-expense-splitter/discussions/categories/feature-requests");
+      if (width === 390) await page.getByRole("button", { name: "Open main menu" }).click();
+      await profileMenu.locator("summary").click();
+      await profileMenu.getByRole("button", { name: "Logout", exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => ({
+        options: (window as unknown as { logoutOptions: unknown }).logoutOptions,
+        cleared: (window as unknown as { sessionCleared: boolean }).sessionCleared,
+      })), { options: { logoutParams: { returnTo: "https://openexpensesplitter.com" } }, cleared: true });
       assert.deepEqual(pageErrors, []);
       await page.close();
     }

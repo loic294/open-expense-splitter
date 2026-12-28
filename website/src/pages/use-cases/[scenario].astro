@@ -6,6 +6,7 @@ import { APP, DOCS, scenarios } from "../../data/site";
 import mobile from "../../../../docs/public/screenshots/mobile-expenses.png";
 import reports from "../../../../docs/public/screenshots/reports.png";
 import split from "../../../../docs/public/screenshots/splitting.png";
+import csv from "../../../../docs/public/screenshots/csv-preview.png";
 export function getStaticPaths() { return scenarios.map((scenario) => ({ params: { scenario: scenario.slug }, props: { scenario } })); }
 const { scenario } = Astro.props;
 const isTravel = scenario.slug === "travel";
@@ -21,7 +22,11 @@ const screenshot = isTravel ? mobile : scenario.slug === "households" ? reports 
       </div>
     </div>
   </section>
-  <section class="mx-auto grid max-w-7xl gap-7 px-5 md:px-10 lg:grid-cols-3">{scenario.points.map(([title, text], index) => <article class="rounded-3xl border border-neutral/15 p-8"><span class="grid size-10 place-items-center rounded-full bg-secondary font-display text-lg font-bold">0{index + 1}</span><h2 class="mt-7 font-display text-2xl font-bold">{title}</h2><p class="mt-4 text-sm leading-7 text-neutral/70">{text}</p></article>)}</section>
+  <section aria-label={`Useful features for ${scenario.label.toLowerCase()}`} class="mx-auto grid max-w-7xl gap-7 px-5 md:grid-cols-2 md:px-10">{scenario.points.map(([title, text, guide], index) => <article class="flex flex-col rounded-3xl border border-neutral/15 p-8"><span class="grid size-10 place-items-center rounded-full bg-secondary font-display text-lg font-bold">0{index + 1}</span><h2 class="mt-7 font-display text-2xl font-bold">{title}</h2><p class="mt-4 flex-1 text-sm leading-7 text-neutral/70">{text}</p><a href={`${DOCS}/${guide}.html`} class="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline">See how it works ↗<span class="sr-only">: {title}</span></a></article>)}</section>
+  {(isTravel || scenario.slug === "households") && <section class="mx-auto grid max-w-7xl items-center gap-8 px-5 pt-16 md:px-10 lg:grid-cols-2">
+    <div><p class="text-xs font-bold tracking-[0.16em] text-primary">FROM STATEMENT TO SHARED EXPENSES</p><h2 class="mt-4 font-display text-4xl font-extrabold tracking-tight">Less typing.<br />More getting on with life.</h2><p class="mt-5 leading-7 text-neutral/70">Choose a CSV, map the columns, and check the preview. Set who paid and who shares the expenses before importing—whether it is a week of travel or a month of groceries.</p><a href={`${DOCS}/help/csv-import.html`} class="mt-5 inline-flex min-h-11 items-center font-bold text-primary hover:underline">Walk through CSV imports ↗</a></div>
+    <div class="overflow-hidden rounded-2xl border border-neutral/15 bg-secondary/30 p-3 md:p-5"><Image src={csv} alt="CSV import preview with mapped transactions, payer, and participants" widths={[640, 1280]} sizes="(max-width: 1023px) 90vw, 560px" format="webp" loading="lazy" class="w-full rounded-xl" /></div>
+  </section>}
   <div class="mx-auto max-w-7xl px-5 pt-8 md:px-10"><a href={`${DOCS}/help/${scenario.help}.html`} class="inline-flex min-h-11 items-center font-bold text-primary hover:underline">Get the practical how-to ↗</a><p class="mt-3 text-xs leading-6 text-neutral/55">Screenshots use fictional expenses to show the app. They are illustrative, not your personal data.</p></div>
   <CallToAction />
 </Layout>

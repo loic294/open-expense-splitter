@@ -14,7 +14,7 @@ The guide waits until you leave an invitation confirmation page.
 
 ## Your first group
 
-1. [Open the app](https://app.openexpensesplitter.com) and choose **Login with Auth0**. Auth0 is the sign-in service; use the same sign-in method each time.
+1. [Open the app](https://app.openexpensesplitter.com) to see the sign-in page. **Login with one-time password** sends a code to your email; passkey and Gmail options are also available. Use your original sign-in method to reach existing groups. To add another method, sign in first and use [Profile > Login methods](./profile.md#add-login-methods); matching email addresses alone do not link accounts.
 2. Open **Profile** and choose the display name other members should see.
 3. On **Your groups**, choose **Create new group**. Add a name, choose an emoji from the picker, and add the people sharing costs.
 4. Open the group and choose **New expense**. Enter what you bought, the amount, and who paid.

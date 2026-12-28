@@ -11,3 +11,7 @@ export function isUnauthenticatedPath(pathname: string) {
 export function getBaseUrl() {
   return window.location.origin;
 }
+
+export function getWebsiteUrl() {
+  return import.meta.env.VITE_WEBSITE_URL || window.location.origin;
+}

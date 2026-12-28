@@ -1,10 +1,34 @@
-name: Deploy to Cloudflare
+name: Deploy app
 
 on:
   push:
     branches:
       - main
+    paths:
+      - "client/**"
+      - "server/**"
+      - "tests/**.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-app.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "client/**"
+      - "server/**"
+      - "tests/**.test.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-app.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-app-${{ github.ref }}
+  cancel-in-progress: false
 
 # Required repository secrets:
 #   CLOUDFLARE_API_TOKEN  — token with Workers, D1, and Pages edit permissions
@@ -35,8 +59,30 @@ on:
 #   npx wrangler@4 pages project create open-expense-splitter
 
 jobs:
+  validate:
+    name: Verify app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build --workspace=server
+      - run: npm run build --workspace=client
+        env:
+          VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
+          VITE_LOGIN_VARIANT: login
+          VITE_DOCS_URL: ${{ vars.DOCS_BASE_URL }}
+          VITE_WEBSITE_URL: ${{ vars.APP_BASE_URL == 'https://app.openexpensesplitter.com' && 'https://openexpensesplitter.com' || '' }}
+
   deploy-worker:
     name: Deploy API Worker + D1 migrations
+    if: github.ref == 'refs/heads/main'
+    needs: validate
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -223,6 +269,7 @@ jobs:
           VITE_LOGIN_VARIANT: ${{ vars.APP_BASE_URL == 'https://app.openexpensesplitter.com' && 'login' || 'home' }}
           VITE_DOCS_URL: ${{ vars.DOCS_BASE_URL }}
           VITE_CANONICAL_APP_URL: ${{ vars.APP_BASE_URL }}
+          VITE_WEBSITE_URL: ${{ vars.APP_BASE_URL == 'https://app.openexpensesplitter.com' && 'https://openexpensesplitter.com' || '' }}
 
       - name: Ensure Cloudflare Pages project exists
         working-directory: client
@@ -257,42 +304,3 @@ jobs:
           PROJECT_NAME="${CF_PAGES_PROJECT_NAME:-open-expense-splitter}"
           npx wrangler@4 pages deploy dist --project-name="$PROJECT_NAME" --commit-dirty=true
 
-  deploy-website:
-    name: Deploy promotional website
-    if: vars.PUBLISH_PUBLIC_SITES == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: npm install
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:website
-      - name: Deploy static website to Workers
-        working-directory: website
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy
-
-  deploy-docs:
-    name: Deploy standalone documentation
-    if: vars.PUBLISH_PUBLIC_SITES == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: npm install
-      - run: npx playwright install --with-deps chromium
-      - name: Build and verify standalone docs
-        run: npm run test:docs
-        env:
-          DOCS_STANDALONE: "true"
-      - name: Deploy static docs to Workers
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm exec --workspace=website -- wrangler deploy --config ../docs/wrangler.jsonc

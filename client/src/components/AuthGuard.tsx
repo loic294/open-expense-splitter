@@ -56,13 +56,12 @@ export default function AuthGuard() {
   }
 
   if (!isAuthenticated) {
-    if (!isUnauthenticatedPath(location.pathname)) {
-      return <Navigate to="/" replace />;
+    if (isInvitePath(location.pathname)) return <LoginPage />;
+    if (shouldUseHomePage) {
+      return isUnauthenticatedPath(location.pathname) ? <HomePage /> : <Navigate to="/" replace />;
     }
-
-    return shouldUseHomePage && !isInvitePath(location.pathname)
-      ? <HomePage />
-      : <LoginPage />;
+    const returnTo = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={returnTo === "/" ? "/login" : `/login?returnTo=${encodeURIComponent(returnTo)}`} replace />;
   }
 
   return <Outlet />;

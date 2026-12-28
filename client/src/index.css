@@ -1,4 +1,12 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/dm-sans";
+
+@theme {
+  --font-display: "Bricolage Grotesque Variable", sans-serif;
+  --font-marketing: "DM Sans Variable", sans-serif;
+}
+
 @plugin "daisyui" {
   themes: all;
 }

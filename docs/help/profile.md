@@ -1,5 +1,13 @@
 # Profile, contacts & appearance
 
+## Profile menu and About
+
+Open the user profile menu in the top navigation to find **Profile**, **Getting started guide**, **About**, and **Logout**. On a phone, open the main menu first.
+
+**About** contains help, feature requests, the project website, source code, contact and donation links, Terms of Service, Privacy Policy, and license details. These links no longer appear in an app footer.
+
+On the hosted app, **Logout** returns to the promotional website. When offline, it clears the local session and opens the sign-in page; reconnect before signing in again.
+
 ## Update your display name
 
 Open **Profile**, edit your display name, and choose **Save profile**. This is the name other members see on expenses and balances.

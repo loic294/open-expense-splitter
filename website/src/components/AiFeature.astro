@@ -1,0 +1,29 @@
+---
+import { DOCS } from "../data/site";
+const examples = [
+  ["01", "Turn a receipt into an expense.", "Share a receipt photo with a compatible assistant. Check its extracted amounts and splits, then authorize it to save the expense through MCP.", "“Split this dinner between Alex, Sam, and me. Sam didn’t have dessert.”"],
+  ["02", "Ask a question. Get the shared picture.", "Let your connected assistant read your groups, expenses, and balances instead of copying numbers into a chat.", "“Who owes what for our Lisbon trip?”"],
+  ["03", "Keep the admin conversational.", "Create or update groups and expenses with the permissions you choose. Read-only access is an option, too.", "“Add the €42 taxi to our trip, paid by Alex and shared equally.”"],
+];
+---
+<section aria-labelledby="ai-heading" class="mx-auto max-w-7xl px-5 py-16 md:px-10 md:py-24">
+  <div class="overflow-hidden rounded-[2rem] bg-primary p-7 text-primary-content md:p-12">
+    <div class="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
+      <div class="lg:sticky lg:top-32">
+        <p class="text-xs font-bold tracking-[0.17em] text-secondary">YOUR ASSISTANT. YOUR EXPENSES. CONNECTED.</p>
+        <h2 id="ai-heading" class="mt-5 font-display text-4xl leading-[1.03] font-extrabold tracking-tight md:text-5xl">A little help<br />from your<br /><span class="text-secondary">AI assistant.</span></h2>
+        <p class="mt-6 max-w-md leading-7 text-primary-content/85">Less copying. More “consider it done.” Connect a compatible assistant with MCP and bring your shared expenses into the conversation.</p>
+        <a href={`${DOCS}/development/mcp-clients.html`} class="btn mt-8 min-h-13 border-0 bg-secondary px-6 text-secondary-content hover:bg-secondary/90">Connect your assistant ↗</a>
+        <p class="mt-5 max-w-sm text-xs leading-6 text-primary-content/75">Requires MCP/OAuth setup and a compatible assistant. Assistant plans may cost extra. Receipt reading happens in your assistant—not in a built-in app scanner. Review results before saving.</p>
+      </div>
+      <div class="grid gap-4">
+        {examples.map(([number, title, text, prompt]) => <article class="rounded-2xl bg-base-100 p-6 text-neutral md:p-7">
+          <p class="text-xs font-bold text-primary">{number} / LESS BUSYWORK</p>
+          <h3 class="mt-4 font-display text-2xl font-bold tracking-tight">{title}</h3>
+          <p class="mt-3 text-sm leading-6 text-neutral/75">{text}</p>
+          <blockquote class="mt-5 rounded-xl bg-secondary/40 p-4 text-sm leading-6">{prompt}</blockquote>
+        </article>)}
+      </div>
+    </div>
+  </div>
+</section>

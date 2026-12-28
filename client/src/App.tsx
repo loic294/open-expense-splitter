@@ -14,6 +14,7 @@ import PlatformInviteConfirmPage from "./pages/PlatformInviteConfirmPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ProfilePage from "./pages/ProfilePage";
 import TermsOfServicePage from "./pages/TermsOfServicePage";
+import AboutPage from "./pages/AboutPage";
 
 export default function App() {
   const isLoginVariant = import.meta.env.VITE_LOGIN_VARIANT === "login";
@@ -37,6 +38,7 @@ export default function App() {
           <Route element={<ProtectedAppLayout />}>
             <Route path="/" element={<GroupsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/groups/new" element={<GroupCreatePage />} />
             <Route path="/groups/:groupId" element={<GroupDashboardPage />} />
             <Route path="/groups/:groupId/edit" element={<GroupEditPage />} />
