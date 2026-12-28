@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "shared/**"
       - "client/src/assets/OpenExpenseSplitterLogo.svg"
       - "docs/public/screenshots/**"
       - "tests/website.*"
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      - "shared/**"
       - "client/src/assets/OpenExpenseSplitterLogo.svg"
       - "docs/public/screenshots/**"
       - "tests/website.*"

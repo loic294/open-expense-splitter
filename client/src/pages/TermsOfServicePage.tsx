@@ -157,7 +157,7 @@ export default function TermsOfServicePage() {
                 <p>
                   If you have any questions about these Terms of Service, please{" "}
                   <a
-                    href="https://loicbellemarealford.ca/about"
+                    href="https://openexpensesplitter.com/contact/"
                     className="link link-hover"
                     target="_blank"
                     rel="noopener noreferrer"

@@ -319,7 +319,7 @@ export default function PrivacyPolicyPage() {
                   If you have questions or concerns about this Privacy Policy or
                   our privacy practices, please{" "}
                   <a
-                    href="https://loicbellemarealford.ca/about"
+                    href="https://openexpensesplitter.com/contact/"
                     className="link link-hover"
                     target="_blank"
                     rel="noopener noreferrer"

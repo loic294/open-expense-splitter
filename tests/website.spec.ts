@@ -1,10 +1,25 @@
 import { test, expect } from "@playwright/test";
 
 const paths = [
-  "/", "/features/", "/pricing/", "/compare/",
+  "/", "/features/", "/pricing/", "/compare/", "/contact/",
   "/compare/splitwise/", "/compare/settle-up/", "/compare/tricount/",
   "/use-cases/", "/use-cases/dinner-with-friends/", "/use-cases/travel/", "/use-cases/households/",
 ];
+
+test("contact email is absent from page source and revealed only on request", async ({ page, request }) => {
+  const response = await request.get("/contact/");
+  expect(await response.text()).not.toContain("support@openexpensesplitter.com");
+  expect(await response.text()).not.toContain("mailto:");
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(page).toHaveURL(/\/contact\/$/);
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Reveal support email" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "support@openexpensesplitter.com", exact: true }))
+    .toHaveAttribute("href", "mailto:support@openexpensesplitter.com");
+  await expect(page.getByRole("button", { name: "Reveal support email" })).toHaveAttribute("aria-expanded", "true");
+});
 
 test("all marketing routes have content, working local links and images, and fit the viewport", async ({ page, request }, testInfo) => {
   const checked = new Set<string>();

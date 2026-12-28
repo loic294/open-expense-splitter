@@ -29,12 +29,12 @@ There is no promised response time. For a public issue, share only information y
 
 ## Contact the maintainer
 
-You can also get in touch through [Loic's personal website](https://loicbellemarealford.ca/about/).
+You can also [contact support privately by email](./contact.md).
 
 ## Privacy and safety
 
 Read [Security & your data](./security.md) for the public Cloudflare instance's protections, shared-group visibility, and offline-device precautions.
 
-For a suspected security problem, use the maintainer's [contact page](https://loicbellemarealford.ca/about/) to ask how to share details privately. Do not put credentials or other people's data in a public issue.
+For a suspected security problem, [email support privately](./contact.md). Do not put credentials or other people's data in a public issue.
 
 Read the [Privacy Policy](https://app.openexpensesplitter.com/privacy) and [Terms of Service](https://app.openexpensesplitter.com/terms). Security has not been externally audited. Avoid sensitive financial data.

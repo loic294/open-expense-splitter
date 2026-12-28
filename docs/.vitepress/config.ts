@@ -29,6 +29,7 @@ export default defineConfig({
     nav: [
       { text: "Help", link: "/help/getting-started", activeMatch: "/help/" },
       { text: "Development", link: "/development/", activeMatch: "/development/" },
+      { text: "Contact", link: "/help/contact" },
       { text: "Website", link: "https://openexpensesplitter.com" },
       { text: "Open the app", link: "https://app.openexpensesplitter.com" },
     ],
@@ -52,6 +53,7 @@ export default defineConfig({
           { text: "Install & work offline", link: "/help/offline" },
           { text: "Security & your data", link: "/help/security" },
           { text: "Support & troubleshooting", link: "/help/support" },
+          { text: "Contact support", link: "/help/contact" },
         ] },
       ],
       "/development/": [
