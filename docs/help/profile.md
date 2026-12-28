@@ -43,3 +43,7 @@ A group can have its own theme in **Group settings**. Turn on **Always use my th
 ![The appearance picker offering light, dark, and other themes](/screenshots/themes.png)
 
 The **Custom** option is for people who already have a compatible DaisyUI theme. You do not need it for everyday use; the built-in choices are ready to use.
+
+Paste the full export from the [DaisyUI theme generator](https://daisyui.com/theme-generator/), including its `@plugin "daisyui/theme"` wrapper. The editor cleans and validates it before saving. Built-in themes save and preview immediately; custom CSS uses **Apply and save custom theme**.
+
+Group owners choose a theme in **Group settings**. **Follow personal theme** leaves each member's preference unchanged. Theme preferences also sync after offline changes.

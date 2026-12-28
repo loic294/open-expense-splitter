@@ -19,6 +19,8 @@ To publish your own copy, choose one option:
 
 For AI assistants, start with [Set up MCP](./mcp.md), then [connect a client](./mcp-clients.md).
 
+For theme validation, offline preference restoration, and telemetry, see [Appearance and analytics](./appearance-analytics.md). To edit the help site, see [Update these docs](./documentation.md).
+
 ## Keep changes safe
 
 Never put passwords or secret keys in source files. Use local environment files or your host's secret settings.
