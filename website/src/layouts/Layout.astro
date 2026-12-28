@@ -1,0 +1,93 @@
+---
+import "../styles/global.css";
+import { APP, DOCS, SOURCE, DONATE, scenarios } from "../data/site";
+import logo from "../../../client/src/assets/OpenExpenseSplitterLogo.svg";
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  ["Features", "/features/"],
+  ["Use cases", "/use-cases/"],
+  ["Compare", "/compare/"],
+  ["Pricing", "/pricing/"],
+  ["Docs ↗", DOCS],
+];
+---
+<!doctype html>
+<html lang="en" data-theme="expenses">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fffdf7" />
+    <title>{title} | Open Expense Splitter</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={logo.src} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="Open Expense Splitter" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body class="font-sans antialiased">
+    <a href="#main" class="fixed -top-20 left-4 z-50 rounded-xl bg-secondary px-5 py-3 font-bold focus:top-4">Skip to content</a>
+    <header class="sticky top-0 z-30 border-b border-neutral/10 bg-base-100/95 backdrop-blur-md">
+      <div class="mx-auto flex min-h-23 max-w-7xl items-center justify-between gap-5 px-5 md:px-10">
+        <a href="/" aria-label="Open Expense Splitter home" class="flex shrink-0 items-center gap-2.5">
+          <span class="grid size-11 place-items-center rounded-xl border border-neutral/15 bg-secondary">
+            <img src={logo.src} alt="" width="31" height="31" />
+          </span>
+          <span class="font-display text-lg leading-[1.05] font-extrabold tracking-tight">open expense<br />splitter<span class="text-primary">.</span></span>
+        </a>
+        <nav aria-label="Main navigation" class="hidden items-center gap-7 text-sm font-semibold lg:flex">
+          {nav.map(([label, href]) => <a href={href} aria-current={Astro.url.pathname.startsWith(href) ? "page" : undefined} class="py-3 decoration-primary decoration-2 underline-offset-8 hover:text-primary aria-[current=page]:underline">{label}</a>)}
+        </nav>
+        <a href={APP} class="btn btn-primary hidden min-h-12 px-6 text-sm sm:inline-flex">Open app <span aria-hidden="true">↗</span></a>
+        <details class="dropdown dropdown-end lg:hidden">
+          <summary class="btn btn-ghost min-h-12 px-3" aria-label="Open navigation">Menu <span aria-hidden="true">☰</span></summary>
+          <nav aria-label="Mobile navigation" class="dropdown-content mt-4 w-64 rounded-2xl border border-neutral/15 bg-base-100 p-3 shadow-xl">
+            {nav.map(([label, href]) => <a href={href} class="block rounded-lg px-4 py-3 font-semibold hover:bg-base-200">{label}</a>)}
+            <a href={APP} class="btn btn-primary mt-2 w-full">Open app ↗</a>
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="bg-neutral text-neutral-content">
+      <div class="mx-auto max-w-7xl px-5 pt-16 pb-7 md:px-10">
+        <div class="grid gap-12 pb-14 md:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div>
+            <a href="/" aria-label="Open Expense Splitter home" class="mb-5 inline-block rounded-xl bg-base-100 p-2"><img src={logo.src} alt="" width="42" height="42" /></a>
+            <br />
+            <a href="/" class="font-display text-3xl font-bold tracking-tight">Good times.<br />Fair shares.</a>
+            <p class="mt-4 max-w-xs text-sm leading-6 text-neutral-content/65">A little less math.<br />A lot more living.</p>
+            <a href={DONATE} class="mt-5 inline-flex items-center gap-2 text-sm text-secondary underline-offset-4 hover:underline">Made with care. Fueled by coffee. ↗</a>
+          </div>
+          <nav aria-label="Product links" class="flex flex-col gap-3 text-sm">
+            <h2 class="mb-2 font-bold text-neutral-content/50">THE PRODUCT</h2>
+            <a href="/features/" class="hover:text-secondary">Features</a>
+            <a href="/pricing/" class="hover:text-secondary">Pricing</a>
+            <a href="/compare/" class="hover:text-secondary">Compare alternatives</a>
+            <a href={APP} class="hover:text-secondary">Open the app ↗</a>
+          </nav>
+          <nav aria-label="Scenario links" class="flex flex-col gap-3 text-sm">
+            <h2 class="mb-2 font-bold text-neutral-content/50">MADE FOR LIFE</h2>
+            {scenarios.map((scenario) => <a href={`/use-cases/${scenario.slug}/`} class="hover:text-secondary">{scenario.label}</a>)}
+          </nav>
+          <nav aria-label="Resource links" class="flex flex-col gap-3 text-sm">
+            <h2 class="mb-2 font-bold text-neutral-content/50">MAKE IT YOURS</h2>
+            <a href={DOCS} class="hover:text-secondary">Help & documentation ↗</a>
+            <a href={`${DOCS}/development/`} class="hover:text-secondary">Self-hosting ↗</a>
+            <a href={SOURCE} class="hover:text-secondary">Source on GitHub ↗</a>
+            <a href={`${DOCS}/help/security.html`} class="hover:text-secondary">Security & your data ↗</a>
+          </nav>
+        </div>
+        <div class="flex flex-wrap justify-between gap-5 border-t border-neutral-content/15 pt-6 text-xs text-neutral-content/65">
+          <p>© {new Date().getFullYear()} Loïc Bellemare-Alford · CC BY-NC 4.0</p>
+          <div class="flex gap-5"><a href={`${APP}/privacy`} class="hover:text-secondary">Privacy</a><a href={`${APP}/terms`} class="hover:text-secondary">Terms</a><a href="https://loicbellemarealford.ca/about" class="hover:text-secondary">Contact</a></div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

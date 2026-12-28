@@ -34,4 +34,7 @@ playwright-report/
 
 # Generated documentation
 docs/.vitepress/cache/
+docs/.vitepress/dist/
+website/.astro/
+.wrangler/
 client/public/docs/

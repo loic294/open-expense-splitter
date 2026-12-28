@@ -1,0 +1,126 @@
+---
+const people = [["A", "Alex", "bg-primary text-primary-content"], ["B", "Blair", "bg-accent"], ["C", "Casey", "bg-success"]];
+---
+<expense-demo data-device="desktop" class="relative min-w-0" aria-label="Interactive expense splitting demonstration">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <span class="flex items-center gap-2 text-xs font-semibold"><span class="size-2 rounded-full bg-primary"></span> A LITTLE PREVIEW</span>
+    <div data-controls class="join rounded-full border border-neutral/15 bg-base-100 p-1" role="group" aria-label="Preview device">
+      <button class="btn btn-xs btn-ghost join-item rounded-full! aria-pressed:bg-neutral aria-pressed:text-neutral-content" data-device-button="desktop" aria-pressed="true">Desktop</button>
+      <button class="btn btn-xs btn-ghost join-item rounded-full! aria-pressed:bg-neutral aria-pressed:text-neutral-content" data-device-button="mobile" aria-pressed="false">Mobile</button>
+    </div>
+  </div>
+  <div class="relative flex min-h-94 items-center justify-center rounded-[2rem] border border-primary/10 bg-primary/8 px-3 py-8 md:px-6">
+    <span aria-hidden="true" class="pointer-events-none absolute -top-8 right-1 rotate-12 font-display text-7xl text-primary md:-right-5">✳</span>
+    <div data-demo-screen class="relative w-full max-w-xl transition-[max-width] duration-500">
+      <div data-demo-frame class="overflow-hidden rounded-2xl border-2 border-neutral/80 bg-base-100 shadow-[7px_9px_0_0_#201830]">
+        <div data-demo-browser class="flex items-center gap-3 border-b border-neutral/15 bg-base-200 px-4 py-3">
+          <div data-desktop-only class="flex gap-1"><span class="size-2 rounded-full bg-neutral/30"></span><span class="size-2 rounded-full bg-neutral/20"></span><span class="size-2 rounded-full bg-neutral/10"></span></div>
+          <span data-demo-address class="flex-1 text-center text-[10px] text-neutral/65">app.openexpensesplitter.com</span>
+          <span aria-hidden="true" class="text-xs">↗</span>
+        </div>
+        <div data-demo-body class="p-5 md:p-7">
+          <div class="flex items-start justify-between gap-3">
+            <div><p class="mb-1 text-[10px] font-bold tracking-widest text-primary">YOUR GROUP</p><p data-demo-heading class="font-display text-xl font-bold tracking-tight md:text-2xl">The Friday dinner club</p></div>
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-xl" aria-hidden="true">✷</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between gap-2 border-b border-neutral/10 pb-4">
+            <div class="flex -space-x-2">{people.map(([letter, name, color]) => <span aria-label={name} class:list={["grid size-8 place-items-center rounded-full border-2 border-base-100 text-xs font-bold", color]}>{letter}</span>)}</div>
+            <span class="text-xs text-neutral/60">3 friends. One good night.</span>
+          </div>
+          <section data-scene="0" aria-label="Add an expense" class="min-h-47 pt-5">
+            <div class="flex items-center justify-between"><p class="text-sm font-bold">Who got this one?</p><span class="badge badge-sm badge-success">Saved ✓</span></div>
+            <div data-expense-row class="mt-4 grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-xl border border-neutral/10 bg-base-200/50 p-3">
+              <span><span class="block text-sm font-bold">Friday dinner</span><span class="text-xs text-neutral/60">Paid by Alex</span></span>
+              <span data-desktop-only class="text-xs text-neutral/60">Food & drinks</span><span class="text-xl font-bold">$90.00</span>
+            </div>
+            <div data-expense-row class="mt-2 grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-xl border border-neutral/10 p-3">
+              <span><span class="block text-sm font-bold">Ride home</span><span class="text-xs text-neutral/60">Paid by Blair</span></span>
+              <span data-desktop-only class="text-xs text-neutral/60">Transport</span><span class="text-xl font-bold">$30.00</span>
+            </div>
+          </section>
+          <section data-scene="1" aria-label="Choose the split" hidden class="min-h-47 pt-5">
+            <div class="flex items-center justify-between"><p class="text-sm font-bold">Dinner, split your way.</p><span class="badge badge-sm badge-secondary">$90.00</span></div>
+            <p class="mt-2 text-xs text-neutral/60">Equal shares for tonight’s dinner.</p>
+            <div class="mt-3 space-y-2">{people.map(([letter, name, color]) => <div class="flex items-center gap-3 rounded-xl bg-base-200/60 px-3 py-2"><span class:list={["grid size-6 place-items-center rounded-full text-[10px] font-bold", color]}>{letter}</span><span class="flex-1 text-sm">{name}</span><span class="text-sm font-bold">$30.00</span><span class="text-xs text-primary">⅓</span></div>)}</div>
+          </section>
+          <section data-scene="2" aria-label="See reimbursements" hidden class="min-h-47 pt-5">
+            <p class="text-sm font-bold">Less back-and-forth. Literally.</p>
+            <p class="mt-2 text-xs text-neutral/60">$120 shared equally. Here’s how to settle.</p>
+            <div class="mt-3 rounded-xl bg-success px-4 py-3 text-sm"><span class="font-bold">Casey</span> pays <span class="font-bold">$40</span> to Alex <span aria-hidden="true">↗</span></div>
+            <div class="mt-2 rounded-xl bg-success px-4 py-3 text-sm"><span class="font-bold">Blair</span> pays <span class="font-bold">$10</span> to Alex <span aria-hidden="true">↗</span></div>
+            <p class="mt-3 text-[10px] text-neutral/60">Pay outside the app, then record the reimbursement.</p>
+          </section>
+        </div>
+        <div class="flex items-center justify-between border-t border-neutral/10 bg-secondary px-5 py-3 text-xs font-semibold"><span>No spreadsheet required.</span><span aria-hidden="true">:)</span></div>
+      </div>
+      <div aria-hidden="true" class="absolute -right-2 -bottom-5 rotate-[-6deg] rounded-lg border border-neutral bg-secondary px-4 py-2 font-display text-base font-bold shadow-sm md:-right-5">Friends, not accountants.</div>
+    </div>
+  </div>
+  <div data-controls class="mt-6 flex items-center justify-between gap-2">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="Demo scenes">
+      {["1. Add", "2. Split", "3. Settle"].map((label, index) => <button data-scene-button={index} aria-pressed={index === 0 ? "true" : "false"} class="btn btn-sm btn-ghost px-3 text-xs aria-pressed:bg-primary aria-pressed:text-primary-content">{label}</button>)}
+    </div>
+    <button data-pause hidden class="btn btn-ghost btn-sm px-2 text-xs" aria-pressed="false">Pause demo</button>
+  </div>
+  <p class="mt-3 text-center text-[10px] text-neutral/55">Illustrative demo with fictional expenses. No account needed to explore.</p>
+</expense-demo>
+<script>
+  class ExpenseDemo extends HTMLElement {
+    private scene = 0;
+    private paused = false;
+    private timer?: ReturnType<typeof setInterval>;
+    private observer?: IntersectionObserver;
+    private cleanup?: () => void;
+    connectedCallback() {
+      this.dataset.ready = "true";
+      const motion = matchMedia("(prefers-reduced-motion: reduce)");
+      this.paused = motion.matches;
+      const pause = this.querySelector<HTMLButtonElement>("[data-pause]")!;
+      pause.hidden = false;
+      const renderPause = () => {
+        pause.textContent = this.paused ? "Play demo" : "Pause demo";
+        pause.setAttribute("aria-pressed", String(this.paused));
+      };
+      renderPause();
+      const controller = new AbortController();
+      const options = { signal: controller.signal };
+      this.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const button = event.target.closest<HTMLButtonElement>("button");
+        if (!button) return;
+        if (button.hasAttribute("data-scene-button")) {
+          this.show(Number(button.dataset.sceneButton));
+          this.paused = true;
+          renderPause();
+        }
+        if (button.hasAttribute("data-device-button")) this.device(button.dataset.deviceButton!);
+        if (button === pause) { this.paused = !this.paused; renderPause(); }
+      }, options);
+      motion.addEventListener("change", () => { if (motion.matches) { this.paused = true; renderPause(); } }, options);
+      this.observer = new IntersectionObserver(([entry]) => {
+        this.stop();
+        if (entry.isIntersecting) {
+          this.timer = setInterval(() => {
+            if (this.paused || document.hidden || this.contains(document.activeElement) || this.matches(":hover")) return;
+            this.show((this.scene + 1) % 3);
+            this.device(this.scene === 1 ? "mobile" : "desktop");
+          }, 5000);
+        }
+      });
+      this.observer.observe(this);
+      this.cleanup = () => controller.abort();
+    }
+    private show(scene: number) {
+      this.scene = scene;
+      this.querySelectorAll<HTMLElement>("[data-scene]").forEach((panel) => { panel.hidden = Number(panel.dataset.scene) !== scene; });
+      this.querySelectorAll("[data-scene-button]").forEach((button) => button.setAttribute("aria-pressed", String(Number((button as HTMLElement).dataset.sceneButton) === scene)));
+    }
+    private device(device: string) {
+      this.dataset.device = device;
+      this.querySelectorAll<HTMLElement>("[data-device-button]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.deviceButton === device)));
+    }
+    private stop() { clearInterval(this.timer); }
+    disconnectedCallback() { this.stop(); this.observer?.disconnect(); this.cleanup?.(); }
+  }
+  customElements.define("expense-demo", ExpenseDemo);
+</script>

@@ -1,18 +1,21 @@
 import { defineConfig } from "vitepress";
 
+const standalone = process.env.DOCS_STANDALONE === "true";
+
 export default defineConfig({
   title: "Open Expense Splitter Docs",
   description: "Help with shared expenses, and a guide to running your own app.",
-  base: "/docs/",
-  outDir: "../client/public/docs",
-  head: [["link", { rel: "icon", href: "/favicon.png" }]],
+  base: standalone ? "/" : "/docs/",
+  outDir: standalone ? ".vitepress/dist" : "../client/public/docs",
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: standalone ? "/logo.svg" : "/docs/logo.svg" }]],
   themeConfig: {
     logo: "/logo.svg",
     siteTitle: "Open Expense Splitter Docs",
     nav: [
       { text: "Help", link: "/help/getting-started", activeMatch: "/help/" },
       { text: "Development", link: "/development/", activeMatch: "/development/" },
-      { text: "Open the app", link: "https://open-expense-splitter.loicba.me" },
+      { text: "Website", link: "https://openexpensesplitter.com" },
+      { text: "Open the app", link: "https://app.openexpensesplitter.com" },
     ],
     sidebar: {
       "/help/": [

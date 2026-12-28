@@ -1,0 +1,15 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import ComparisonTable from "../../components/ComparisonTable.astro";
+import CallToAction from "../../components/CallToAction.astro";
+import { competitors, DOCS } from "../../data/site";
+export function getStaticPaths() { return competitors.map((competitor) => ({ params: { competitor: competitor.slug }, props: { competitor } })); }
+const { competitor } = Astro.props;
+---
+<Layout title={`Open Expense Splitter vs ${competitor.name}`} description={`An independent, sourced comparison of Open Expense Splitter and ${competitor.name}: features, platforms, pricing, and self-hosting.`}>
+  <header class="mx-auto max-w-4xl px-5 pt-16 pb-12 md:pt-24"><a href="/compare/" class="text-xs font-bold text-primary hover:underline">← ALL COMPARISONS</a><h1 class="mt-9 font-display text-5xl leading-[1.04] font-extrabold tracking-tight md:text-6xl">Open Expense Splitter<br /><span class="text-primary">vs {competitor.name}.</span></h1><p class="mt-6 max-w-2xl text-lg leading-8 text-neutral/70">{competitor.intro}</p></header>
+  <section class="mx-auto max-w-7xl px-5 md:px-10"><ComparisonTable competitor={competitor} /></section>
+  <section class="mx-auto grid max-w-7xl gap-6 px-5 pt-12 md:grid-cols-2 md:px-10"><article class="rounded-3xl bg-secondary p-8"><h2 class="font-display text-2xl font-bold">Why choose Open Expense Splitter?</h2><p class="mt-4 text-sm leading-7 text-neutral/75">Choose it for browser-based expense tracking, flexible splits, CSV imports, interactive reports, and the option to host your own instance. The hosted app is free today; the self-hosted software stays free under CC BY-NC 4.0.</p><a href="/features/" class="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline">Explore the features ↗</a></article><article class="rounded-3xl border border-neutral/15 p-8"><h2 class="font-display text-2xl font-bold">Where another app may fit better.</h2><p class="mt-4 text-sm leading-7 text-neutral/75">If a native mobile app or a specific payment integration matters most, check {competitor.name}’s current offering. Open Expense Splitter is an installable web app, not a native app, and does not transfer money. It is a small project without an external security audit.</p><a href={`${DOCS}/help/security.html`} class="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline">Read our security limitations ↗</a></article></section>
+  <section class="mx-auto max-w-7xl px-5 pt-10 md:px-10"><h2 class="font-display text-xl font-bold">Read the originals.</h2><div class="mt-3 flex flex-wrap gap-6">{competitor.sources.map((source, index) => <a href={source} class="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">{competitor.name}: official source {index + 1} ↗</a>)}</div><p class="mt-3 text-xs text-neutral/60">Independent comparison. No affiliation or endorsement is implied.</p></section>
+  <CallToAction />
+</Layout>

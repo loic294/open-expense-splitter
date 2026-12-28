@@ -16,6 +16,9 @@ on:
 #   AUTH0_CLIENT_ID       — Auth0 SPA client ID
 #   PUBLIC_FRONTEND_URL   — public Pages URL, can be .pages.dev or your custom domain, e.g. https://open-expense-splitter.pages.dev
 #   APP_BASE_URL          — canonical frontend URL (MUST be your official domain, not .pages.dev!), e.g. https://open-expense-splitter.loicba.me
+#   PUBLISH_PUBLIC_SITES  — set to true after the new Cloudflare zone is active
+#   DOCS_BASE_URL         — set to https://docs.openexpensesplitter.com after verifying its deployment
+#   Set APP_BASE_URL to https://app.openexpensesplitter.com only after Pages + Auth0 are ready.
 #   Frontend API requests use same-origin /api/* through the BACKEND_API service binding.
 # Optional MCP variables (configure Auth0 first; MCP_SERVER_URL enables the endpoint):
 #   MCP_SERVER_URL, AUTH0_API_AUDIENCE, MCP_AUTH0_CLIENT_ID, MCP_ALLOWED_ORIGINS
@@ -195,6 +198,21 @@ jobs:
             exit 1
           fi
 
+      - name: Configure standalone documentation redirect
+        if: vars.DOCS_BASE_URL != ''
+        working-directory: client
+        env:
+          DOCS_BASE_URL: ${{ vars.DOCS_BASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          const url = new URL(process.env.DOCS_BASE_URL);
+          if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash) {
+            throw new Error("DOCS_BASE_URL must be an HTTPS origin without a path, query or fragment");
+          }
+          appendFileSync("wrangler.toml", `\n[vars]\nDOCS_ORIGIN = ${JSON.stringify(url.origin)}\n`);
+          NODE
+
       - name: Build frontend
         working-directory: client
         run: npm run build
@@ -202,7 +220,9 @@ jobs:
           VITE_API_URL: ""
           VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
           VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
-          VITE_LOGIN_VARIANT: home
+          VITE_LOGIN_VARIANT: ${{ vars.APP_BASE_URL == 'https://app.openexpensesplitter.com' && 'login' || 'home' }}
+          VITE_DOCS_URL: ${{ vars.DOCS_BASE_URL }}
+          VITE_CANONICAL_APP_URL: ${{ vars.APP_BASE_URL }}
 
       - name: Ensure Cloudflare Pages project exists
         working-directory: client
@@ -236,3 +256,42 @@ jobs:
         run: |
           PROJECT_NAME="${CF_PAGES_PROJECT_NAME:-open-expense-splitter}"
           npx wrangler@4 pages deploy dist --project-name="$PROJECT_NAME" --commit-dirty=true
+
+  deploy-website:
+    name: Deploy promotional website
+    if: vars.PUBLISH_PUBLIC_SITES == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:website
+      - name: Deploy static website to Workers
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+
+  deploy-docs:
+    name: Deploy standalone documentation
+    if: vars.PUBLISH_PUBLIC_SITES == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - name: Build standalone docs
+        run: npm run docs:build
+        env:
+          DOCS_STANDALONE: "true"
+      - name: Deploy static docs to Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm exec --workspace=website -- wrangler deploy --config ../docs/wrangler.jsonc

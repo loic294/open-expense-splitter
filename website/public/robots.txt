@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://openexpensesplitter.com/sitemap-index.xml

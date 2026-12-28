@@ -33,4 +33,4 @@ Read [Security & your data](./security.md) for the public Cloudflare instance's 
 
 For a suspected security problem, use the maintainer's [contact page](https://loicbellemarealford.ca/about/) to ask how to share details privately. Do not put credentials or other people's data in a public issue.
 
-Read the [Privacy Policy](https://open-expense-splitter.loicba.me/privacy) and [Terms of Service](https://open-expense-splitter.loicba.me/terms). Security has not been externally audited. Avoid sensitive financial data.
+Read the [Privacy Policy](https://app.openexpensesplitter.com/privacy) and [Terms of Service](https://app.openexpensesplitter.com/terms). Security has not been externally audited. Avoid sensitive financial data.

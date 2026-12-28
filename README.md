@@ -6,9 +6,19 @@ A full-stack application for tracking and splitting spending across groups. Buil
 
 ## Help and development documentation
 
-Visit [the documentation website](https://open-expense-splitter.loicba.me/docs/) for plain-language feature guides, support, local setup, separate deployment guides, and MCP setup.
+The public domain layout is:
+
+| Site | Address |
+| --- | --- |
+| Promotional website | https://openexpensesplitter.com |
+| Expense app | https://app.openexpensesplitter.com |
+| Help and development documentation | https://docs.openexpensesplitter.com |
+
+The domain cutover is staged; see [the deployment guide](docs/development/deploy-cloudflare.md#move-the-hosted-sites-to-the-new-domains) for prerequisites. Keep the old app address available for syncing offline changes.
 
 Run `npm run docs:dev` to edit the VitePress site. Client production builds and frontend Docker images include it at `/docs/`. See [updating the documentation](docs/development/documentation.md) for builds and screenshot capture.
+
+The promotional website is an Astro static site in `website/`, with native Web Components for the interactive demonstration. Run `npm run website:dev` to preview it, `npm run website:build` to check and build it, and `npm run test:website` for desktop/mobile navigation and interaction checks. Fonts and optimized app screenshots are served locally. Pricing distinguishes free hosted access today from always-free self-hosted software, subject to the repository's non-commercial license and your own infrastructure costs.
 
 ## Features
 
@@ -39,7 +49,9 @@ Offline regression tests run with `npm test`. For production service-worker test
 
 ## Cloudflare API routing
 
-Cloudflare serves the API at `https://open-expense-splitter.loicba.me/api`. Pages Functions forward `/api/*` and OAuth protected-resource discovery to the API Worker using the `BACKEND_API` service binding in `client/wrangler.toml`. The original public URL, authentication headers, body, response status and OAuth challenges are preserved; other pages and assets remain static. Cloudflare frontend builds use same-origin requests instead of embedding the `workers.dev` URL.
+Cloudflare serves the app's API at the app's own `/api` path. Pages Functions forward `/api/*` and OAuth protected-resource discovery to the API Worker using the `BACKEND_API` service binding in `client/wrangler.toml`. The original public URL, authentication headers, body, response status and OAuth challenges are preserved; other pages and assets remain static. Cloudflare frontend builds use same-origin requests instead of embedding the `workers.dev` URL.
+
+The marketing and standalone docs sites use separate Workers Static Assets deployments. They do not receive app authentication tokens or proxy API requests. The existing MCP URL and Auth0 API audience below remain unchanged during the website-domain migration.
 
 Local and Docker deployments still use their configured backend URL (for example, `http://localhost:3000`). The direct Worker URL remains available for diagnostics.
 

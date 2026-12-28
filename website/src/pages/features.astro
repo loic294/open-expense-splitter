@@ -1,0 +1,21 @@
+---
+import Layout from "../layouts/Layout.astro";
+import FeatureStories from "../components/FeatureStories.astro";
+import CallToAction from "../components/CallToAction.astro";
+import { DOCS } from "../data/site";
+const features = [
+  ["01", "Groups that fit your life", "Separate trips, households, and events. Add temporary members, invite people with links, and keep shared history together.", "groups", "bg-secondary"],
+  ["02", "Fewer repayments", "See who owes what and suggested reimbursements that reduce back-and-forth. Record a repayment after paying outside the app.", "balances", "bg-success"],
+  ["03", "Currency without confusion", "Record the original expense currency. Compare balances and reports in a chosen display currency using date-based exchange rates.", "currencies", "bg-info"],
+  ["04", "Bring your spreadsheet", "Map CSV columns, preview expenses, and reuse import mapping presets. Check the preview and resolve issues before importing.", "csv-import", "bg-accent"],
+  ["05", "Make sense of the details", "Use categories, multiple tags, emojis, bulk edits, and configurable columns to keep your shared expenses organized.", "organizing", "bg-primary/10"],
+  ["06", "Make yourself at home", "Choose a theme, manage contacts, and install the app. Or follow the deployment guides to run your own instance.", "profile", "bg-secondary/45"],
+];
+---
+<Layout title="Features for every fair share" description="Explore flexible expense splits, balances, currencies, offline editing, CSV import, and reports on desktop and mobile.">
+  <header class="mx-auto max-w-4xl px-5 pt-18 pb-8 text-center md:pt-24"><p class="text-xs font-bold tracking-[0.18em] text-primary">SMALL DETAILS. BIG DIFFERENCE.</p><h1 class="mt-5 font-display text-5xl leading-[1.02] font-extrabold tracking-tight md:text-7xl">Everything for<br />a <span class="text-primary">fair share.</span></h1><p class="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral/70">From the first “I’ll get this” to the last “we’re all square.” Practical tools for the way you actually share.</p></header>
+  <FeatureStories />
+  <section class="mx-auto max-w-7xl px-5 py-12 md:px-10"><h2 class="mb-9 font-display text-4xl font-bold tracking-tight">And the little things, too.</h2><div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{features.map(([number, title, text, help, color]) => <a href={`${DOCS}/help/${help}.html`} class:list={["rounded-3xl border border-neutral/10 p-7 transition-transform motion-safe:hover:-translate-y-1", color]}><div class="flex justify-between text-xs font-bold"><span>{number}</span><span aria-hidden="true">↗</span></div><h3 class="mt-8 font-display text-2xl font-bold">{title}</h3><p class="mt-3 text-sm leading-7 text-neutral/70">{text}</p></a>)}</div></section>
+  <section class="mx-auto max-w-7xl px-5 pt-10 md:px-10"><div class="rounded-3xl border border-neutral/15 p-8"><h2 class="font-display text-2xl font-bold">A little help from your AI assistant.</h2><p class="mt-3 max-w-3xl text-sm leading-7 text-neutral/70">An optional MCP integration lets compatible assistants read groups, expenses, and balances, and create or update groups and expenses with your authorization. It needs separate OAuth setup; availability depends on your assistant and plan.</p><a href={`${DOCS}/development/mcp.html`} class="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline">Explore the MCP setup guide ↗</a></div></section>
+  <CallToAction />
+</Layout>

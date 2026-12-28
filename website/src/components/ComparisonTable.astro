@@ -1,0 +1,14 @@
+---
+import { comparisonRows, competitors } from "../data/site";
+interface Props { competitor?: (typeof competitors)[number]; }
+const { competitor } = Astro.props;
+const selected = competitor ? [competitor] : competitors;
+---
+<div class="overflow-x-auto rounded-2xl border border-neutral/15 bg-base-100" role="region" aria-label="Expense app comparison table, scroll horizontally on smaller screens" tabindex="0">
+  <table class="table min-w-170 text-sm">
+    <caption class="sr-only">Feature comparison: Open Expense Splitter and {selected.map((item) => item.name).join(", ")}. Checked December 28, 2026.</caption>
+    <thead><tr class="border-neutral/15"><th scope="col" class="w-60 p-5 text-neutral/65">What matters to you</th><th scope="col" class="bg-primary p-5 text-primary-content">Open Expense Splitter</th>{selected.map((item) => <th scope="col" class="p-5 text-neutral">{item.name}</th>)}</tr></thead>
+    <tbody>{comparisonRows.map(([label, ours], index) => <tr class="border-neutral/10"><th scope="row" class="p-5 font-medium">{label}</th><td class="bg-primary/5 p-5 font-semibold text-primary">{ours}</td>{selected.map((item) => <td class="p-5 text-neutral/75">{item.values[index]}</td>)}</tr>)}</tbody>
+  </table>
+</div>
+<p class="mt-4 text-xs leading-6 text-neutral/60">Checked December 28, 2026. “Check current plan” and “Not verified” mean the reviewed official sources did not establish the detail—not that a feature is missing. Plans, platforms, and availability can change. Offline capabilities differ between apps.</p>

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { docsUrl } from "../utils/docs";
 
 export default function Footer({ center = false }: { center?: boolean }) {
   const currentYear = new Date().getFullYear();
@@ -9,7 +10,7 @@ export default function Footer({ center = false }: { center?: boolean }) {
         aria-label="Footer navigation"
         className={`flex flex-wrap ${center ? "justify-center w-full" : "justify-start"} gap-4 text-sm`}
       >
-        <a href="/docs/" className="link link-hover">
+        <a href={docsUrl()} className="link link-hover">
           Help
         </a>
         <Link to="/terms" className="link link-hover">

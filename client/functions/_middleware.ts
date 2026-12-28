@@ -1,11 +1,21 @@
 type ApiContext = {
   request: Request;
-  env: { BACKEND_API?: { fetch(request: Request): Promise<Response> } };
+  env: {
+    BACKEND_API?: { fetch(request: Request): Promise<Response> };
+    DOCS_ORIGIN?: string;
+  };
   next(): Promise<Response>;
 };
 
 export async function onRequest({ request, env, next }: ApiContext) {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (env.DOCS_ORIGIN && (path === "/docs" || path.startsWith("/docs/"))) {
+    const destination = new URL(env.DOCS_ORIGIN);
+    destination.pathname = path.slice("/docs".length) || "/";
+    destination.search = url.search;
+    return Response.redirect(destination.href, 302);
+  }
   const isApi = path === "/api" || path.startsWith("/api/");
   const isDiscovery = path === "/.well-known/oauth-protected-resource" ||
     path.startsWith("/.well-known/oauth-protected-resource/");

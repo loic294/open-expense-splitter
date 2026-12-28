@@ -73,7 +73,7 @@ export default function HomePage() {
                     <p className="text-xs uppercase tracking-wide text-base-content/60">
                       Pricing
                     </p>
-                    <p className="text-xl font-semibold">$0 forever</p>
+                    <p className="text-xl font-semibold">$0 today</p>
                   </div>
                   <div className="rounded-box border border-warning/40 bg-base-100/80 p-4 backdrop-blur">
                     <p className="text-xs uppercase tracking-wide text-base-content/60">
@@ -169,7 +169,7 @@ export default function HomePage() {
             <div className="card-body gap-4">
               <div className="space-y-1">
                 <p className="badge badge-soft badge-success w-fit">
-                  Everything included, always free
+                  All current features, free today
                 </p>
                 <h2 className="text-2xl font-semibold tracking-tight pt-1">
                   How we compare
@@ -415,11 +415,12 @@ export default function HomePage() {
                     htmlFor="faq-1"
                     className="collapse-title text-base font-medium"
                   >
-                    Is Open Expense Splitter free forever?
+                    Is Open Expense Splitter free?
                   </label>
                   <div className="collapse-content text-sm leading-6 text-base-content/75">
-                    Yes. The core product is free to use with no subscription
-                    requirement and no paywall for existing features.
+                    All current hosted features are free today. Self-hosted
+                    software stays free under the non-commercial license; your
+                    own hosting and service costs still apply.
                   </div>
                 </div>
 

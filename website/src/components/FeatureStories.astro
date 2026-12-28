@@ -1,0 +1,29 @@
+---
+import { Image } from "astro:assets";
+import splitting from "../../../docs/public/screenshots/splitting.png";
+import mobile from "../../../docs/public/screenshots/mobile-expenses.png";
+import reports from "../../../docs/public/screenshots/reports.png";
+import { DOCS } from "../data/site";
+const stories = [
+  { eyebrow: "FAIR IS WHATEVER YOU AGREE ON", title: "Your people.\nYour kind of split.", description: "Go equal, pick exact amounts, or set percentages. Leave someone out of an expense without leaving them out of the group.", image: splitting, alt: "The app's advanced split editor with equal, percentage, and exact-amount choices", background: "bg-accent", link: "splitting", label: "Find your fair share", mobile: false },
+  { eyebrow: "MADE FOR LIFE OUT THERE", title: "Big plans.\nSmall screen.", description: "Add it while you’re out. Install the web app on your phone, prepare it online, and keep editing expenses when the signal disappears. Sync when you’re back.", image: mobile, alt: "The mobile app showing group balances, repayment suggestions, and editable expense cards", background: "bg-primary/10", link: "offline", label: "Meet your pocket companion", mobile: true },
+  { eyebrow: "LESS GUESSWORK. MORE CLARITY.", title: "See the bigger\nspending picture.", description: "Who paid? What did it go on? Explore interactive reports by payer, split share, category, and tag, with your group’s display currency keeping it all together.", image: reports, alt: "The app's report insights with four interactive expense charts", background: "bg-success", link: "reports", label: "Get the full picture", mobile: false },
+];
+---
+<div class="mx-auto max-w-7xl space-y-20 px-5 py-12 md:space-y-28 md:px-10 md:py-20">
+  {stories.map((story, index) => <section class="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
+    <div class:list={["max-w-lg", index % 2 !== 0 && "lg:order-2"]}>
+      <p class="text-xs font-bold tracking-[0.16em] text-primary">{story.eyebrow}</p>
+      <h2 class="mt-4 whitespace-pre-line font-display text-4xl leading-[1.06] font-extrabold tracking-tight md:text-5xl">{story.title}</h2>
+      <p class="mt-5 text-base leading-7 text-neutral/70">{story.description}</p>
+      <a href={`${DOCS}/help/${story.link}.html`} class="mt-6 inline-flex min-h-11 items-center gap-4 font-bold text-primary underline-offset-4 hover:underline">{story.label}<span aria-hidden="true">↗</span></a>
+    </div>
+    <div class:list={["relative flex h-92 items-start justify-center overflow-hidden rounded-[2rem] border border-neutral/10 p-6 md:h-108 md:p-9", story.background, index % 2 !== 0 && "lg:order-1"]}>
+      <span class="absolute top-5 left-5 text-[10px] font-bold tracking-widest text-neutral/60">{story.mobile ? "THE APP, ON MOBILE" : "THE APP, ON DESKTOP"}</span>
+      <div class:list={["mt-7 overflow-hidden border-2 border-neutral/70 bg-base-100 shadow-[6px_7px_0_0_#201830]", story.mobile ? "w-58 shrink-0 rotate-[-4deg] rounded-[1.8rem]" : index === 0 ? "w-68 shrink-0 rotate-[-3deg] rounded-xl" : "w-full rotate-[-2deg] rounded-xl"]}>
+        {story.mobile && <div aria-hidden="true" class="mx-auto my-2 h-3 w-16 rounded-full bg-neutral"></div>}
+        <Image src={story.image} alt={story.alt} widths={story.mobile ? [390, 780] : [720, 1440]} sizes={story.mobile ? "232px" : index === 0 ? "272px" : "(min-width: 1024px) 500px, 90vw"} format="webp" class="block h-auto w-full" loading="lazy" />
+      </div>
+    </div>
+  </section>)}
+</div>

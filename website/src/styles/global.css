@@ -1,0 +1,75 @@
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/dm-sans";
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+@plugin "daisyui/theme" {
+  name: "expenses";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #fffdf7;
+  --color-base-200: #f3efe7;
+  --color-base-300: #e2ded6;
+  --color-base-content: #201830;
+  --color-primary: #6635d4;
+  --color-primary-content: #ffffff;
+  --color-secondary: #ffe060;
+  --color-secondary-content: #201830;
+  --color-accent: #ffd1c2;
+  --color-accent-content: #201830;
+  --color-neutral: #201830;
+  --color-neutral-content: #fffdf7;
+  --color-info: #d7e8ff;
+  --color-info-content: #201830;
+  --color-success: #d9edc9;
+  --color-success-content: #243b20;
+  --color-warning: #ffe060;
+  --color-warning-content: #201830;
+  --color-error: #b52e46;
+  --color-error-content: #ffffff;
+  --radius-selector: 2rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+@theme {
+  --font-sans: "DM Sans Variable", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 7rem; }
+  body { margin: 0; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #6635d4; outline-offset: 5px; }
+  ::selection { background: #ffe060; color: #201830; }
+  [hidden] { display: none !important; }
+}
+
+expense-demo { display: block; }
+expense-demo:not([data-ready]) [data-controls] { display: none; }
+expense-demo[data-device="mobile"] [data-demo-screen] { max-width: 20rem; }
+expense-demo[data-device="mobile"] [data-desktop-only] { display: none; }
+expense-demo[data-device="mobile"] [data-expense-row] { grid-template-columns: 1fr auto; }
+expense-demo[data-device="mobile"] [data-demo-body] { padding: 1.25rem; }
+expense-demo[data-device="mobile"] [data-demo-heading] { font-size: 1.25rem; }
+expense-demo[data-device="mobile"] [data-demo-frame] { border-radius: 2rem; }
+expense-demo[data-device="mobile"] [data-demo-browser] { justify-content: center; }
+expense-demo[data-device="mobile"] [data-demo-address] { flex: initial; }
+expense-demo [data-scene]:not([hidden]) { animation: demo-arrive 450ms ease-out; }
+@keyframes demo-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

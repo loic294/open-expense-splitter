@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AuthGuard from "./components/AuthGuard";
 import Analytics from "./components/Analytics";
 import ProtectedAppLayout from "./components/ProtectedAppLayout";
+import DomainMigrationNotice from "./components/DomainMigrationNotice";
 import GroupCreatePage from "./pages/GroupCreatePage";
 import GroupDashboardPage from "./pages/GroupDashboardPage";
 import GroupEditPage from "./pages/GroupEditPage";
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Analytics />
+      <DomainMigrationNotice />
       <Routes>
         {/* Public routes */}
         <Route path="/terms" element={<TermsOfServicePage />} />

@@ -1,6 +1,6 @@
 # Security & your data
 
-Open Expense Splitter is for everyday shared expenses, not sensitive financial records. This page explains the protections in the [public Cloudflare instance](https://open-expense-splitter.loicba.me), and their limits.
+Open Expense Splitter is for everyday shared expenses, not sensitive financial records. This page explains the protections in the [public Cloudflare instance](https://app.openexpensesplitter.com), and their limits.
 
 ::: warning Not independently audited
 The app has not had an external third-party security audit. No website can promise complete security. Do not enter bank account details, card numbers, passwords, identity documents, or highly confidential financial information.
@@ -12,7 +12,7 @@ The public app runs on Cloudflare Pages and Workers, with its database in Cloudf
 
 | Protection | What it means for you |
 | --- | --- |
-| A secure HTTPS connection | Information is encrypted while travelling between your browser and the website. Use `https://open-expense-splitter.loicba.me`. |
+| A secure HTTPS connection | Information is encrypted while travelling between your browser and the website. Use `https://app.openexpensesplitter.com`. |
 | Encrypted database storage | Cloudflare encrypts D1-managed data while it is stored, including database metadata and inactive databases. Cloudflare manages the encryption keys. |
 | Protected database connections | Cloudflare also encrypts data travelling between Workers and D1. |
 | Account and group checks | The server checks sign-in and whether you own or belong to a group before returning its expenses. |
@@ -53,7 +53,7 @@ An assistant you authorize may receive expense data in its own service. Review t
 
 The app uses self-hosted Umami analytics for usage information and limited error diagnostics. Its analytics code removes account identifiers, expense contents, and invitation tokens before sending events. It respects browser Do Not Track and Global Privacy Control signals.
 
-This is not a promise that no information is logged anywhere. Hosting and sign-in services may keep request and operational logs, and Cloudflare provides website performance analytics. Read the [Privacy Policy](https://open-expense-splitter.loicba.me/privacy) for the fuller explanation.
+This is not a promise that no information is logged anywhere. Hosting and sign-in services may keep request and operational logs, and Cloudflare provides website performance analytics. Read the [Privacy Policy](https://app.openexpensesplitter.com/privacy) for the fuller explanation.
 
 ## If you run your own copy
 

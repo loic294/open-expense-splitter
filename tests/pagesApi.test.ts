@@ -53,6 +53,32 @@ test("Pages returns an explicit JSON service error when the API binding is missi
     request: new Request("https://app.test/api/health"), env: {},
     next: async () => { throw new Error("Missing bindings must not return the SPA"); },
   });
+
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: "API service unavailable" });
+});
+
+test("legacy documentation redirects only when its new origin is configured, preserving page and query", async () => {
+  for (const [path, destination] of [
+    ["/docs", "/"],
+    ["/docs/", "/"],
+    ["/docs/help/splitting.html?q=shares", "/help/splitting.html?q=shares"],
+    ["/docs//attacker.test/path", "//attacker.test/path"],
+  ]) {
+    const response = await onRequest({
+      request: new Request(`https://app.openexpensesplitter.com${path}`),
+      env: { DOCS_ORIGIN: "https://docs.openexpensesplitter.com" },
+      next: async () => { throw new Error("Expected documentation redirect"); },
+    });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"), `https://docs.openexpensesplitter.com${destination}`);
+  }
+  for (const path of ["/docs/help/splitting.html", "/docstuff", "/groups/1"]) {
+    const frontend = new Response("static");
+    const response = await onRequest({
+      request: new Request(`https://app.test${path}`), env: {},
+      next: async () => frontend,
+    });
+    assert.equal(response, frontend);
+  }
 });

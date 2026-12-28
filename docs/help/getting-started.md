@@ -14,7 +14,7 @@ The guide waits until you leave an invitation confirmation page.
 
 ## Your first group
 
-1. [Open the app](https://open-expense-splitter.loicba.me) and choose **Login with Auth0**. Auth0 is the sign-in service; use the same sign-in method each time.
+1. [Open the app](https://app.openexpensesplitter.com) and choose **Login with Auth0**. Auth0 is the sign-in service; use the same sign-in method each time.
 2. Open **Profile** and choose the display name other members should see.
 3. On **Your groups**, choose **Create new group**. Add a name, choose an emoji from the picker, and add the people sharing costs.
 4. Open the group and choose **New expense**. Enter what you bought, the amount, and who paid.
@@ -32,6 +32,6 @@ Open the invitation link they sent, sign in, and confirm that you want to join. 
 
 Start with a small example and check that the payer and people sharing the cost are correct. The app records reimbursements; it does **not** send money.
 
-Avoid adding bank details, card numbers, or other sensitive financial information. Read [Security & your data](./security.md) and the app's [privacy policy](https://open-expense-splitter.loicba.me/privacy).
+Avoid adding bank details, card numbers, or other sensitive financial information. Read [Security & your data](./security.md) and the app's [privacy policy](https://app.openexpensesplitter.com/privacy).
 
 Next: [Create groups and invite people](./groups.md).

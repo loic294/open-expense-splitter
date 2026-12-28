@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { docsUrl } from "../utils/docs";
 
 const steps = [
   { title: "Welcome to Open Expense Splitter", text: "Create a group for a trip, household, or shared activity. Invite friends, or add temporary members who can join later.", help: "groups" },
@@ -45,7 +46,7 @@ export default function OnboardingGuide({ onComplete, restoreFocus }: {
       <p className="text-sm text-base-content/70 mb-2">Getting started · {step + 1} of {steps.length}</p>
       <h2 id="guide-title" ref={headingRef} tabIndex={-1} className="text-xl font-semibold">{steps[step].title}</h2>
       <p id="guide-description" className="mt-4 leading-relaxed">{steps[step].text}</p>
-      <a className="link inline-block mt-4 text-base-content" href={`/docs/help/${steps[step].help}`} target="_blank" rel="noopener noreferrer">Read the full help (new tab)</a>
+      <a className="link inline-block mt-4 text-base-content" href={docsUrl(`help/${steps[step].help}.html`)} target="_blank" rel="noopener noreferrer">Read the full help (new tab)</a>
       {error && <p role="alert" className="alert alert-error mt-4">{error}</p>}
       <div className="modal-action flex-wrap">
         <button type="button" className="btn btn-ghost min-h-11" disabled={saving} onClick={() => void finish()}>Skip guide</button>
