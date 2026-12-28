@@ -86,6 +86,20 @@ npm run test:pwa
 
 The app's offline mode is disabled during normal development; it needs a production build.
 
+The production build bundles all styles and precaches app assets without a CSS CDN. `npm test` includes offline regression tests; `npm run test:pwa` covers production service workers on desktop and mobile, including real offline reloads.
+
+## Work on the promotional website
+
+The `website/` workspace is an Astro static site with native Web Components for the interactive demonstration. Fonts and optimized app screenshots are served locally.
+
+```sh
+npm run website:dev
+npm run website:build
+npm run test:website
+```
+
+These commands preview the site, check and build it, and check desktop/mobile navigation and interactions respectively. Pricing distinguishes free hosted access today from always-free self-hosted software, subject to the non-commercial license and your own infrastructure costs.
+
 ## Use Docker instead
 
 Follow [Docker from source](./deploy-docker.md). `npm run dev` at the project root starts Docker Compose, not the local Node.js processes.

@@ -8,6 +8,10 @@ MCP lets an AI assistant work with your expenses after you sign in and give perm
 
 The server can read your profile, contacts, groups, expenses, and balances, and can create or update groups and expenses if you allow writing. It does not offer every app action.
 
+The nine tools are `get_profile`, `list_contacts`, `list_groups` (including members), `list_expenses`, `get_balances`, `create_group`, `update_group`, `create_expense`, and `update_expense`. Both Node.js and Cloudflare Workers use the official MCP SDK's stateless Streamable HTTP transport with protocol version 2025-11-25. No separate service or database migration is required.
+
+Clients obtain a short-lived access token whose audience is the MCP URL. The server validates it, then uses Auth0 On-Behalf-Of (OBO) token exchange to obtain an expense API token while preserving the user's identity. There are no user-managed API keys, personal tokens, or token-passthrough fallbacks.
+
 MCP results and delegated OAuth API responses omit profile pictures, including embedded image data in group members and contacts. Other fields and complete group memberships are preserved. The web app still receives profile pictures for its avatars.
 
 ## 1. Pick the public address
@@ -34,6 +38,10 @@ This setup has more steps than ordinary web sign-in. Follow [Auth0's guide for c
 6. Create a separate sign-in application for each assistant you connect. Use Authorization Code with **PKCE S256** and register the client's exact callback URLs.
 
 For native clients, use public applications without a secret. If refresh tokens are needed, enable the refresh-token grant, offline access, and rotation.
+
+Authorize intended users for the downstream scopes as well as granting the linked application access. The server requests only the scope needed for each call; machine subjects are rejected. Clients request `offline_access` when they need refresh tokens.
+
+For a small deployment, pre-register known clients rather than enabling unrestricted registration. Auth0 offers [CIMD registration](https://auth0.com/docs/get-started/auth0-overview/create-applications/cimd-overview) and DCR subject to tenant features and policies; CIMD dynamic registration is Early Access. Use exact callback URLs from each client's setup screen or documentation, never wildcards or credentials shared across unrelated clients.
 
 ## 3. Configure the server
 
@@ -65,7 +73,23 @@ Deploy the server, sign in to the website once to create your expense profile, t
 
 A request without sign-in normally returns **401** with instructions for signing in. That is expected. Read-only permission hides write tools; to enable writing later, reconnect and consent to both `expenses:read` and `expenses:write`.
 
+Discovery follows the configured path: `/.well-known/oauth-protected-resource/api/mcp` on Cloudflare or `/.well-known/oauth-protected-resource/mcp` for direct servers. It is also available at `/.well-known/oauth-protected-resource`. The initial `401` advertises OAuth discovery and requests read/write consent. Attempted writes with read-only grants return `403 insufficient_scope`.
+
+API access tokens are audience-checked and restricted to the exposed routes. Existing SPA login behavior is preserved. An enabled but incomplete MCP configuration fails explicitly.
+
 Cloud-hosted assistants cannot reach your computer's `localhost`. Public connections need HTTPS. Local HTTP is accepted only on loopback addresses for development.
+
+## Tool behavior
+
+Group updates change only name, emoji, and description; memberships and invitations are preserved. Creation can include known contacts or temporary members but does not issue invitations.
+
+Expense updates preserve omitted fields and cannot move an expense into another group. Payer and split IDs must belong to the group, and weighted splits must sum correctly. Write annotations tell clients these operations mutate data; client confirmations are not a server-enforced approval mechanism.
+
+`list_expenses` supports `limit` (1-200) and `offset`. Follow `nextOffset` until it is null.
+
+`get_balances` includes all group expenses and keeps original currencies separate, without conversion or a misleading mixed-currency total. It shares split, reimbursement, and settlement calculations with the web app. A positive member net means money is owed to that member.
+
+No delete tools, profile edits, membership updates, invitations, or import/export tools are exposed.
 
 ## If it fails
 

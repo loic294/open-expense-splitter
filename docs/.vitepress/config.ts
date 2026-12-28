@@ -69,6 +69,7 @@ export default defineConfig({
         { text: "AI assistants & documentation", items: [
           { text: "Set up MCP", link: "/development/mcp" },
           { text: "Connect an AI assistant", link: "/development/mcp-clients" },
+          { text: "Appearance & analytics", link: "/development/appearance-analytics" },
           { text: "Update these docs", link: "/development/documentation" },
         ] },
       ],
