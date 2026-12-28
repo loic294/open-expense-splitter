@@ -27,7 +27,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
               <Route path="/" element={<MemberAvatar member={{ id: "broken", name: "Broken image", picture: "/broken.png" }} />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/invites/group/token" element={<p>Confirm invitation</p>} />
-            </Route></Routes>
+            </Route><Route path="/login" element={<h1>Sign in</h1>} /></Routes>
           </MemoryRouter></AppDataProvider>
         );
       `,
@@ -54,7 +54,7 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
             export const useApiCall = () => api;
             export const isAuthenticationFailure = () => false;
           ` : path === "offline" ? `export const useOffline = () => ({
-            authenticated: true, user: { sub: "alice" }, online: true, clearSession: () => { window.sessionCleared = true; }
+            authenticated: true, user: { sub: "alice" }, online: navigator.onLine, clearSession: () => { window.sessionCleared = true; }
           });`
             : path === "auth" ? "export const useAuth0 = () => ({ logout: async options => { window.logoutOptions = options; } });"
             : "export const reportError = () => {}; export const trackEvent = () => {}; export const trackMutation = () => {};",
@@ -219,6 +219,16 @@ test("payer, exact splits, CSV participants and first-login guide work on deskto
         options: (window as unknown as { logoutOptions: unknown }).logoutOptions,
         cleared: (window as unknown as { sessionCleared: boolean }).sessionCleared,
       })), { options: { logoutParams: { returnTo: "https://openexpensesplitter.com" } }, cleared: true });
+      await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value: false, configurable: true }));
+      if (width === 390) await page.getByRole("button", { name: "Open main menu" }).click();
+      await profileMenu.locator("summary").click();
+      await profileMenu.getByRole("button", { name: "About", exact: true }).click();
+      if (width === 390) await page.getByRole("button", { name: "Open main menu" }).click();
+      await profileMenu.locator("summary").click();
+      await profileMenu.getByRole("button", { name: "Logout", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+      assert.deepEqual(await page.evaluate(() => (window as unknown as { logoutOptions: unknown }).logoutOptions),
+        { logoutParams: { returnTo: "https://openexpensesplitter.com" }, openUrl: false });
       assert.deepEqual(pageErrors, []);
       await page.close();
     }

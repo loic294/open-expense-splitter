@@ -51,7 +51,9 @@ open-expense-splitter/
 ├── .github/
 │   ├── workflows/                     # GitHub Actions
 │   │   ├── publish-docker.yml        # Publish Docker images to GHCR
-│   │   └── deploy-cloudflare.yml     # Deploy to Cloudflare
+│   │   ├── deploy-app.yml            # Deploy the API and app to Cloudflare
+│   │   ├── deploy-website.yml        # Deploy the promotional website
+│   │   └── deploy-docs.yml           # Deploy standalone documentation
 │   └── wiki/                          # GitHub wiki pages
 │       ├── Quick-Start.md
 │       ├── Installation.md
