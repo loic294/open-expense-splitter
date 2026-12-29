@@ -569,21 +569,23 @@ test("Umami hooks remove private route data and honor browser privacy signals", 
 
 test("the real Umami tracker receives SPA actions and errors without private data, and the logo works in dark mode", async ({ page }, testInfo) => {
   const sent: { type: string; payload: Record<string, unknown> }[] = [];
+  await page.route("https://analytics.loicbellemarealford.ca/api/websites/*/recorder", (route) =>
+    route.fulfill({ json: { enabled: false } }));
   await page.route("https://analytics.loicbellemarealford.ca/api/send", async (route) => {
     sent.push(route.request().postDataJSON());
     await route.fulfill({ json: { cache: "test-cache" } });
   });
-  await page.route("https://open-expense-splitter.loicba.me/**", async (route) => {
+  await page.route("https://app.openexpensesplitter.com/**", async (route) => {
     const url = new URL(route.request().url());
     await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:4173${url.pathname}${url.search}` }) });
   });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("https://open-expense-splitter.loicba.me/privacy");
+  await page.goto("https://app.openexpensesplitter.com/privacy");
   const pageviews = (path: string) => sent.filter((item) => item.type === "event" && !item.payload.name && item.payload.url === path);
   await expect.poll(() => pageviews("/privacy").length).toBe(1);
   await seedOfflineAccount(page);
   await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
-  await page.goto("https://open-expense-splitter.loicba.me/groups/trip");
+  await page.goto("https://app.openexpensesplitter.com/groups/trip");
   await expect(page.getByRole("heading", { name: "T Offline trip" })).toBeAttached();
   await expect.poll(() => pageviews("/groups/:id").length).toBe(1);
   const logo = page.getByRole("img", { name: "Open Expense Splitter logo", exact: true });
@@ -626,7 +628,7 @@ test("the real Umami tracker receives SPA actions and errors without private dat
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByLabel("User profile menu for Test user", { exact: true }).click();
   await page.getByRole("button", { name: "Profile", exact: true }).click();
-  await expect(page).toHaveURL("https://open-expense-splitter.loicba.me/profile");
+  await expect(page).toHaveURL("https://app.openexpensesplitter.com/profile");
   await expect.poll(() => pageviews("/profile").length).toBe(1);
   await page.goBack();
   await expect.poll(() => pageviews("/groups/:id").length).toBe(2);
@@ -668,11 +670,99 @@ test("the real Umami tracker receives SPA actions and errors without private dat
   await page.evaluate(() => {
     Object.defineProperty(navigator, "globalPrivacyControl", { value: true, configurable: true });
   });
-  const previous = sent.length;
-  await page.evaluate(() => {
-    void window.umami?.track("expense_created", { count: 1 });
-    void window.umami?.captureException(new Error("Should not be sent"), { tags: { source: "api" } });
+  const previous = actionCount("expense_created");
+  await page.evaluate(async () => {
+    await window.umami?.track("expense_created", { count: 1 });
+    await window.umami?.captureException(new Error("Should not be sent"), { tags: { source: "diagnostic" } });
   });
-  await page.waitForTimeout(200);
+  expect(actionCount("expense_created")).toBe(previous);
+  expect(sent.some((item) => item.type === "error" &&
+    (item.payload.tags as Record<string, unknown>).source === "diagnostic")).toBe(false);
+});
+
+test("heatmaps cover private app routes without recording contents or enabling replay", async ({ page }) => {
+  const sent: { type: string; payload: { events: Record<string, unknown>[] } }[] = [];
+  const recorderScripts: string[] = [];
+  await page.route("https://analytics.loicbellemarealford.ca/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/script.js") return route.fulfill({ response: await route.fetch() });
+    if (url.pathname === "/recorder.js") recorderScripts.push(url.href);
+    if (url.pathname.endsWith("/recorder")) {
+      return route.fulfill({ json: { enabled: true, heatmapEnabled: true, heatmapSampleRate: 1, replayEnabled: true, sampleRate: 1 } });
+    }
+    if (url.pathname === "/api/record") {
+      sent.push(route.request().postDataJSON());
+      expect(route.request().headers().referer).toBeUndefined();
+    }
+    return route.fulfill({ json: { cache: "heatmap-test-session" } });
+  });
+  await page.route("https://app.openexpensesplitter.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:4173${url.pathname}${url.search}` }) });
+  });
+  await page.goto("https://app.openexpensesplitter.com/privacy?email=private#secret");
+  await expect.poll(() => page.evaluate(() => window.umami?.getSession?.()?.cache)).toBe("heatmap-test-session");
+  await page.getByRole("heading", { name: "Privacy Policy", exact: true }).click();
+  await page.evaluate(async () => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => sent.flatMap((item) => item.payload.events).some((event) => event.type === "click" && event.url === "/privacy")).toBe(true);
+  expect(sent.flatMap((item) => item.payload.events).some((event) => event.type === "scroll" && event.scrollPct === 100)).toBe(true);
+
+  await seedOfflineAccount(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+  await page.goto("https://app.openexpensesplitter.com/groups/trip?email=private#secret");
+  await expect(page.getByRole("heading", { name: "T Offline trip" })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => window.umami?.getSession?.()?.cache)).toBe("heatmap-test-session");
+  if (page.viewportSize()!.width < 768) await page.getByRole("button", { name: "Open main menu" }).click();
+  await page.getByRole("button", { name: "New expense", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => sent.flatMap((item) => item.payload.events).some((event) => event.type === "click" && event.url === "/groups/:id")).toBe(true);
+  expect(sent.every((item) => item.type === "heatmap")).toBe(true);
+  expect(sent.flatMap((item) => item.payload.events).some((event) => event.type === "scroll")).toBe(true);
+  expect(recorderScripts).toEqual([]);
+  expect(JSON.stringify(sent)).not.toMatch(/private|secret|trip|Offline|Train|test@example|rrweb|node|text|input/i);
+
+  const previous = sent.length;
+  await page.evaluate(() => Object.defineProperty(navigator, "globalPrivacyControl", { value: true, configurable: true }));
+  await page.getByRole("button", { name: "New expense", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await page.waitForTimeout(100);
   expect(sent.length).toBe(previous);
 });
+
+for (const mode of ["dnt", "gpc", "opt-out", "disabled", "unsampled", "replay-only"] as const) {
+  test(`heatmaps stay off for ${mode}`, async ({ page }) => {
+    const requests: string[] = [];
+    await page.addInitScript((privacyMode) => {
+      if (privacyMode === "dnt") Object.defineProperty(navigator, "doNotTrack", { value: "1" });
+      if (privacyMode === "gpc") Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
+      if (privacyMode === "opt-out") localStorage.setItem("umami.disabled", "1");
+    }, mode);
+    await page.route("https://analytics.loicbellemarealford.ca/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      requests.push(path);
+      if (path === "/script.js") return route.fulfill({ response: await route.fetch() });
+      if (path.endsWith("/recorder")) {
+        return route.fulfill({ json: {
+          enabled: mode !== "disabled", heatmapEnabled: mode !== "replay-only",
+          heatmapSampleRate: mode === "unsampled" ? 0 : 1, replayEnabled: true, sampleRate: 1,
+        } });
+      }
+      return route.fulfill({ json: { cache: "heatmap-test-session" } });
+    });
+    await page.route("https://app.openexpensesplitter.com/**", async (route) => {
+      const url = new URL(route.request().url());
+      await route.fulfill({ response: await route.fetch({ url: `http://127.0.0.1:4173${url.pathname}${url.search}` }) });
+    });
+    await page.goto("https://app.openexpensesplitter.com/privacy");
+    await page.getByRole("heading", { name: "Privacy Policy", exact: true }).click();
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.waitForTimeout(100);
+    expect(requests).not.toContain("/api/record");
+    expect(requests).not.toContain("/recorder.js");
+    if (["dnt", "gpc", "opt-out"].includes(mode)) expect(requests.some((path) => path.endsWith("/recorder"))).toBe(false);
+  });
+}

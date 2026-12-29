@@ -57,6 +57,8 @@ An assistant you authorize may receive expense data in its own service. Review t
 
 The app uses self-hosted Umami analytics for usage information and limited error diagnostics. Its analytics code removes account identifiers, expense contents, and invitation tokens before sending events. It respects browser Do Not Track and Global Privacy Control signals.
 
+Sampled heatmaps collect click positions, scroll depth, page dimensions, and generic route labels across the app. They do not record page contents, input values, or session replay.
+
 This is not a promise that no information is logged anywhere. Hosting and sign-in services may keep request and operational logs, and Cloudflare provides website performance analytics. Read the [Privacy Policy](https://app.openexpensesplitter.com/privacy) for the fuller explanation.
 
 ## If you run your own copy

@@ -18,6 +18,7 @@ interface ErrorContext {
 }
 interface UmamiTracker {
   track: (event: string | ((payload: Record<string, unknown>) => Record<string, unknown>), data?: Record<string, unknown>) => Promise<void>;
+  getSession?: () => { cache?: string; website?: string };
   captureException?: (error: unknown, options: { tags: Record<string, string> }) => Promise<void>;
 }
 declare global {
@@ -46,21 +47,21 @@ const OPERATIONS: { pattern: RegExp; route: string; events: Partial<Record<strin
   { pattern: /^\/api\/(?:auth\/login|offline\/sync|offline\/snapshot|contacts|exchange-rates\/resolve)$/, route: "", events: {} },
 ];
 
-function disabled() {
+export function analyticsDisabled() {
   return typeof window === "undefined" || typeof navigator === "undefined" ||
     navigator.doNotTrack === "1" ||
     ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true) ||
-    ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
+    !["app.openexpensesplitter.com", "open-expense-splitter.loicba.me", "open-expense-splitter.pages.dev"].includes(location.hostname);
 }
 
-function pageRoute(value: string) {
+export function pageRoute(value: string) {
   const path = new URL(value, location.origin).pathname;
   if (/^\/groups\/new\/?$/.test(path)) return "/groups/new";
   if (/^\/groups\/[^/]+\/edit\/?$/.test(path)) return "/groups/:id/edit";
   if (/^\/groups\/[^/]+\/?$/.test(path)) return "/groups/:id";
   if (/^\/invites\/platform\//.test(path)) return "/invites/platform/:token";
   if (/^\/invites\/group\//.test(path)) return "/invites/group/:token";
-  return ["/", "/home", "/profile", "/privacy", "/terms"].includes(path) ? path : "/other";
+  return ["/", "/home", "/login", "/profile", "/about", "/privacy", "/terms"].includes(path) ? path : "/other";
 }
 
 function apiRoute(value: string) {
@@ -93,7 +94,7 @@ function safeStack(value: unknown) {
 }
 
 export function sanitizeAnalyticsPayload(type: string, payload: Record<string, unknown>) {
-  if (disabled() || !["event", "error"].includes(type)) return false;
+  if (analyticsDisabled() || !["event", "error"].includes(type)) return false;
   if (type === "event" && payload.name &&
     !EVENT_NAMES.some((name) => name === payload.name)) return false;
   let url: string;
@@ -137,7 +138,7 @@ let waiting = false;
 let previousPage: string | undefined;
 
 function send(action: (tracker: UmamiTracker) => Promise<void> | undefined) {
-  if (disabled()) return;
+  if (analyticsDisabled()) return;
   if (window.umami) {
     try {
       action(window.umami)?.catch((error) => console.warn("[analytics] Delivery failed", error));
@@ -151,7 +152,7 @@ function send(action: (tracker: UmamiTracker) => Promise<void> | undefined) {
       document.addEventListener("DOMContentLoaded", () => {
         waiting = false;
         const actions = pending.splice(0);
-        if (!disabled() && !window.umami) {
+        if (!analyticsDisabled() && !window.umami) {
           console.info("[analytics] Tracker unavailable; queued telemetry discarded");
           return;
         }
@@ -164,7 +165,7 @@ function send(action: (tracker: UmamiTracker) => Promise<void> | undefined) {
 }
 
 export function trackPageView(pathname: string) {
-  if (disabled()) {
+  if (analyticsDisabled()) {
     previousPage = undefined;
     return;
   }
@@ -180,7 +181,7 @@ export function trackEvent(name: AnalyticsEvent, count?: number) {
 }
 
 export function trackMutation(endpoint: string, method: string, result?: unknown) {
-  if (disabled()) return;
+  if (analyticsDisabled()) return;
   const path = new URL(endpoint, location.origin).pathname;
   const name = OPERATIONS.find((item) => item.pattern.test(path))?.events[method.toUpperCase()];
   if (!name) return;
@@ -189,7 +190,7 @@ export function trackMutation(endpoint: string, method: string, result?: unknown
 }
 
 export function reportError(error: unknown, context: ErrorContext) {
-  if (disabled()) return;
+  if (analyticsDisabled()) return;
   if (error && typeof error === "object") {
     if (reportedErrors.has(error)) return;
     reportedErrors.add(error);

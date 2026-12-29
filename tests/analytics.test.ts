@@ -1,13 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import "fake-indexeddb/auto";
-import { reportError, sanitizeAnalyticsPayload } from "../client/src/utils/analytics";
+import { analyticsDisabled, pageRoute, reportError, sanitizeAnalyticsPayload } from "../client/src/utils/analytics";
 import { OfflineClient } from "../client/src/offline/engine";
 import { updateLocalData, type Snapshot } from "../client/src/offline/store";
 
 Object.defineProperty(globalThis, "navigator", { value: { doNotTrack: "0", globalPrivacyControl: false }, configurable: true });
 Object.defineProperty(globalThis, "location", { value: new URL("https://open-expense-splitter.loicba.me/groups/private-id"), configurable: true });
 Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
+
+test("tracker and privacy allowlists include production domains but exclude previews and self-hosted copies", () => {
+  const html = readFileSync(new URL("../client/index.html", import.meta.url), "utf8");
+  const domains = html.match(/data-domains="([^"]+)"/)?.[1].split(",");
+  assert.deepEqual(domains, ["app.openexpensesplitter.com", "open-expense-splitter.loicba.me", "open-expense-splitter.pages.dev"]);
+  const original = location;
+  try {
+    for (const hostname of [...domains, "preview.open-expense-splitter.pages.dev", "localhost", "127.0.0.1", "self-hosted.example"]) {
+      Object.defineProperty(globalThis, "location", { value: new URL(`https://${hostname}/`), configurable: true });
+      assert.equal(analyticsDisabled(), !domains.includes(hostname), hostname);
+    }
+  } finally {
+    Object.defineProperty(globalThis, "location", { value: original, configurable: true });
+  }
+  assert.equal(pageRoute("/login?returnTo=private"), "/login");
+  assert.equal(pageRoute("/about"), "/about");
+});
 
 test("successful expense actions reach Umami without expense or account details", () => {
   const result = sanitizeAnalyticsPayload("event", {

@@ -18,7 +18,7 @@ export default function PrivacyPolicyPage() {
                 Privacy Policy
               </h1>
               <p className="text-base-content/70 text-sm">
-                Last updated: November 28, 2026
+                Last updated: December 29, 2026
               </p>
             </div>
 
@@ -193,6 +193,11 @@ export default function PrivacyPolicyPage() {
                   CSS, CSV contents or filenames, or session recordings.
                   Action events contain fixed event names and aggregate counts,
                   not transaction amounts, categories, tags, or member details.
+                  Sampled heatmaps also collect click coordinates, scroll depth,
+                  page and viewport dimensions, timestamps, and generic route
+                  labels across the app. Heatmaps do not capture page contents,
+                  input values, element text, or DOM snapshots. Session replay
+                  remains disabled.
                   We also report uncaught errors and selected handled failures
                   to diagnose problems: error type, generic failure category,
                   sanitized app-code stack locations, API route templates and

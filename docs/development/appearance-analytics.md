@@ -26,6 +26,8 @@ Compose supplies that context and mounts the shared validator for development.
 
 Umami uses the self-hosted instance at `https://analytics.loicbellemarealford.ca` and website ID `6b5a8a72-b180-4df8-9c2b-b4bd00f75816`. If self-hosting, remove or replace the tracker configuration in `client/index.html`.
 
+The tracker allowlist includes `app.openexpensesplitter.com`, the legacy `open-expense-splitter.loicba.me`, and `open-expense-splitter.pages.dev`. Localhost, preview deployments, and other self-hosted domains do not send telemetry unless the allowlists in `client/index.html` and `client/src/utils/analytics.ts` are updated.
+
 React Router explicitly records initial and SPA pageviews. Automatic tracker pageviews are disabled to prevent duplicates.
 
 Successful expense create/update/delete, CSV import, group/profile/preferences, invitation, and emoji changes generate fixed-name events with aggregate counts. Local saves are counted once, not again during sync replay. CSV preview and failed import attempts are also recorded.
@@ -38,7 +40,15 @@ Native Umami error tracking (v3.5+) records uncaught exceptions and unhandled re
 
 Errors contain generic messages, app-bundle stack locations, route templates, status codes, and diagnostic request IDs, never raw messages or bodies. Cloudflare builds include the commit SHA as the error release label.
 
-No session replay or user identification is enabled. A before-send allowlist strips query strings, fragments, group IDs, invitation tokens, dynamic titles, arbitrary event data, expense details, CSV data, and private error content. Tracking remains restricted to the canonical site and its production Pages domain and respects Do Not Track and Global Privacy Control.
+No session replay or user identification is enabled. A before-send allowlist strips query strings, fragments, group IDs, invitation tokens, dynamic titles, arbitrary event data, expense details, CSV data, and private error content. Tracking remains restricted to the production domains and respects Do Not Track and Global Privacy Control.
+
+## Heatmaps
+
+`client/src/utils/heatmaps.ts` implements only Umami's heatmap transport, using the website and host from the tracker script. Do not add `recorder.js`: its transport bypasses the before-send sanitizer, sends full URLs, and can enable DOM-based session replay through remote configuration.
+
+The heatmap integration reads the dashboard's recorder configuration and honors `enabled`, `heatmapEnabled`, and `heatmapSampleRate`. Only sampled visits send click coordinates, scroll depth, viewport/page dimensions, timestamps, and sanitized route templates. The current dashboard sampling rate is 15%; not every visit will appear. It never loads replay code, captures DOM/input/text content, or honors `replayEnabled`, even if that setting is later changed in Umami.
+
+Heatmaps use the standard tracker's anonymous session cache and batch at most 20 events, flushing every five seconds or when the page is hidden or exited. Missing sessions, blocked trackers, and delivery failures are logged without persistence or retries. DNT, GPC, local opt-out (`umami.disabled`), and production-domain restrictions also apply. Heatmap requests omit the HTTP referrer. Dynamic routes are aggregated, so select route templates such as `/groups/:id` in the dashboard, not actual group or invitation URLs.
 
 ## Reading the dashboard
 
